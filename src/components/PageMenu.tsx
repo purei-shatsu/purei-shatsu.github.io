@@ -14,7 +14,10 @@ type Props = {
 
 export function PageMenu({ page, x, y, first, last, pageCount, onMark, onClose }: Props) {
   useEffect(() => {
-    const close = () => onClose()
+    // pointerdown runs before the item's own click, so closing on it would unmount the button first.
+    const close = (event: Event) => {
+      if (!(event.target as Element).closest?.('.menu')) onClose()
+    }
     const key = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
     window.addEventListener('pointerdown', close)
     window.addEventListener('wheel', close, { passive: true })
