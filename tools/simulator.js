@@ -9,12 +9,11 @@
 //
 // --shot never opens a window, which is how an agent checks its own work here.
 
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
-import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connect, launch, sleep } from './cdp.js'
+import { serve } from './serve.js'
 
 // A 1080 x 2340 phone at a 2.75 device pixel ratio. One place, so a different phone is
 // one flag: --size 360x800 --dpr 3.
@@ -22,30 +21,10 @@ const SIZE = { width: 393, height: 851 }
 const DPR = 2.75
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const root = path.dirname(here)
 
 function arg(name, fallback) {
   const i = process.argv.indexOf('--' + name)
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : fallback
-}
-
-function listening(port) {
-  return new Promise((resolve) => {
-    const socket = net.connect(port, '127.0.0.1')
-    socket.on('connect', () => { socket.destroy(); resolve(true) })
-    socket.on('error', () => resolve(false))
-  })
-}
-
-async function serve(port) {
-  if (await listening(port)) return null
-  console.log('Starting the dev server...')
-  const vite = spawn('npm', ['run', 'dev'], { cwd: root, stdio: 'ignore', shell: true })
-  for (let i = 0; i < 300; i++) {
-    await sleep(100)
-    if (await listening(port)) return vite
-  }
-  throw new Error('the dev server never came up on port ' + port)
 }
 
 async function main() {

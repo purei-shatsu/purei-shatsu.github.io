@@ -6,9 +6,7 @@ if not exist node_modules (
   call npm install || goto :error
 )
 
-echo Opening http://localhost:5173 once the server is up...
-start "" /min cmd /c "timeout /t 5 >nul & start "" http://localhost:5173"
-npm run dev
+node tools\window.js
 goto :eof
 
 :error
