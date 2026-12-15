@@ -3,6 +3,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
 import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
 import { fold, type Bounds, type Edge } from './storage/events'
+import { EMPTY, type Plan } from './plan/plan'
+import { PlanScreen } from './components/PlanScreen'
 import { Opener } from './components/Opener'
 import { Reader } from './components/Reader'
 import { TopBar } from './components/TopBar'
@@ -16,6 +18,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [bounds, setBounds] = useState({ first: 1, last: 1 })
+  const [plan, setPlan] = useState<Plan>(EMPTY)
+  const [planning, setPlanning] = useState(false)
   const jump = useRef<((page: number) => void) | null>(null)
   const bookId = useRef<string | null>(null)
   const restoring = useRef(false)
@@ -23,12 +27,15 @@ export function App() {
   const written = useRef(1)
   const positions = useRef<Record<string, number>>({})
   const marked = useRef<Record<string, Bounds>>({})
+  const plans = useRef<Record<string, Plan>>({})
 
   const show = useCallback((opened: Book) => {
     const at = positions.current[opened.id] ?? 1
     const saved = marked.current[opened.id]
     bookId.current = opened.id
     setBounds({ first: saved?.first ?? 1, last: saved?.last ?? opened.doc.numPages })
+    setPlan(plans.current[opened.id] ?? EMPTY)
+    setPlanning(false)
     restoring.current = at > 1
     target.current = at
     written.current = at
@@ -62,6 +69,7 @@ export function App() {
       const state = fold(await readLog())
       positions.current = state.pages
       marked.current = state.bounds
+      plans.current = state.plans
       const stored = state.book && (await getBook(state.book.id))
       if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
       if (!cancelled) setBooting(false)
@@ -84,6 +92,21 @@ export function App() {
     marked.current[id] = { ...marked.current[id], [edge]: at }
     setBounds((currently) => ({ ...currently, [edge]: at }))
     append({ type: 'bound', bookId: id, edge, page: at })
+  }, [])
+
+  const setMeeting = useCallback((date: string) => {
+    const id = bookId.current!
+    plans.current[id] = { ...(plans.current[id] ?? EMPTY), meeting: date }
+    setPlan(plans.current[id])
+    append({ type: 'meeting', bookId: id, date })
+  }, [])
+
+  const toggleDay = useCallback((date: string, planned: boolean) => {
+    const id = bookId.current!
+    const current = plans.current[id] ?? EMPTY
+    plans.current[id] = { ...current, days: { ...current.days, [date]: planned } }
+    setPlan(plans.current[id])
+    append({ type: 'reading-day', bookId: id, date, planned })
   }, [])
 
   // The restore scroll crosses pages on its way, and those are not places he read to.
@@ -115,6 +138,7 @@ export function App() {
         pageCount={book?.doc.numPages ?? 0}
         onJump={(wanted) => jump.current?.(wanted)}
         onFile={openFile}
+        onPlan={book ? () => setPlanning(true) : undefined}
       />
       {booting ? null : book ? (
         <Reader
@@ -128,6 +152,18 @@ export function App() {
         />
       ) : (
         <Opener onFile={openFile} opening={opening} error={error} />
+      )}
+      {/* The reader stays mounted under the plan, so coming back lands on the same line of the page. */}
+      {book && planning && (
+        <PlanScreen
+          plan={plan}
+          page={page}
+          first={bounds.first}
+          last={bounds.last}
+          onMeeting={setMeeting}
+          onToggle={toggleDay}
+          onClose={() => setPlanning(false)}
+        />
       )}
     </div>
   )
