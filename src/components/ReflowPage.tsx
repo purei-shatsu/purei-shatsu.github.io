@@ -9,9 +9,10 @@ type Props = {
   width: number
   textSize: number
   onContent: (pageNumber: number, content: PageContent | null) => void
+  onReady: (pageNumber: number, has: boolean) => void
 }
 
-export function ReflowPage({ doc, pageNumber, width, textSize, onContent }: Props) {
+export function ReflowPage({ doc, pageNumber, width, textSize, onContent, onReady }: Props) {
   const [content, setContent] = useState<PageContent | null | undefined>(undefined)
 
   useEffect(() => {
@@ -20,14 +21,18 @@ export function ReflowPage({ doc, pageNumber, width, textSize, onContent }: Prop
       if (cancelled) return
       setContent(result)
       onContent(pageNumber, result)
+      // A page with no text hands over to the image renderer, which reports its own size.
+      if (result) onReady(pageNumber, true)
     })
     return () => {
       cancelled = true
+      onReady(pageNumber, false)
     }
-  }, [doc, pageNumber, onContent])
+  }, [doc, pageNumber, onContent, onReady])
 
   if (content === undefined) return null
-  if (content === null) return <Page doc={doc} pageNumber={pageNumber} width={width} />
+  if (content === null)
+    return <Page doc={doc} pageNumber={pageNumber} width={width} onReady={onReady} />
 
   return (
     <div className="reflow" style={{ fontSize: textSize }}>

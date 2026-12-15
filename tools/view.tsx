@@ -1,5 +1,5 @@
 // Mounts the reader, or a single reflowed page, so either can be screenshotted headlessly:
-// /tools/view.html?mode=reader|reflow&pdf=<url>&page=<n>&size=<px>
+// /tools/view.html?mode=reader|reflow&pdf=<url>&page=<n>&size=<px>&jump=<n>
 import { createRoot } from 'react-dom/client'
 import { getDocument } from 'pdfjs-dist'
 import '../src/pdf/loadPdf'
@@ -11,6 +11,8 @@ const params = new URLSearchParams(location.search)
 const data = await (await fetch(params.get('pdf') ?? '/tools/sample.pdf')).arrayBuffer()
 const doc = await getDocument({ data }).promise
 const pageNumber = Number(params.get('page') ?? 1)
+const jump: { current: ((page: number) => void) | null } = { current: null }
+let reported = 0
 
 createRoot(document.getElementById('root')!).render(
   params.get('mode') === 'reflow' ? (
@@ -22,12 +24,25 @@ createRoot(document.getElementById('root')!).render(
           width={document.body.clientWidth}
           textSize={Number(params.get('size') ?? 18)}
           onContent={() => {}}
+          onReady={() => {}}
         />
       </div>
     </div>
   ) : (
     <div className="app">
-      <Reader doc={doc} onPageChange={() => {}} jump={{ current: null }} />
+      <Reader doc={doc} onPageChange={(page) => (reported = page)} jump={jump} />
     </div>
   )
 )
+
+const target = Number(params.get('jump') ?? 0)
+if (target) {
+  setTimeout(() => jump.current?.(target), 1500)
+  setTimeout(() => {
+    const element = document.querySelector<HTMLElement>(`[data-page="${target}"]`)!
+    const box = element.getBoundingClientRect()
+    document.title = `coarse ${matchMedia('(pointer: coarse)').matches} reported ${reported} target top ${Math.round(box.top)} text ${
+      element.innerText.replace(/\s+/g, ' ').slice(0, 40) || '(blank)'
+    }`
+  }, 6000)
+}

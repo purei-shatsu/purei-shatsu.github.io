@@ -28,6 +28,9 @@ export function Reader({ doc, onPageChange, jump }: Props) {
   const [aspect, setAspect] = useState(1.414)
   const [first, setFirst] = useState<PageContent | null>(null)
   const [rendered, setRendered] = useState<Set<number>>(new Set())
+  const [ready, setReady] = useState<Set<number>>(new Set())
+  const pending = useRef<number | null>(null)
+  const settle = useRef(0)
   const [textSize, setTextSize] = useState(storedTextSize)
   const size = useRef(textSize)
   const base = useRef(textSize)
@@ -42,9 +45,51 @@ export function Reader({ doc, onPageChange, jump }: Props) {
     if (pageNumber === 1 && content) setFirst(content)
   }, [])
 
+  const markReady = useCallback((pageNumber: number, has: boolean) => {
+    setReady((currently) => {
+      if (currently.has(pageNumber) === has) return currently
+      const next = new Set(currently)
+      if (has) next.add(pageNumber)
+      else next.delete(pageNumber)
+      return next
+    })
+  }, [])
+
+  // Every page below the target is still a guessed height, so one scroll lands near it at best.
+  // Keep pulling the target back to the top until the pages around it have settled on real heights.
+  const align = useCallback(() => {
+    const target = pending.current
+    const root = scroller.current
+    const element = target === null ? null : pages.current.get(target)
+    if (!root || !element) return
+    root.scrollTop = element.offsetTop
+  }, [])
+
   jump.current = (pageNumber: number) => {
-    pages.current.get(pageNumber)?.scrollIntoView()
+    pending.current = pageNumber
+    align()
+    clearTimeout(settle.current)
+    settle.current = window.setTimeout(() => {
+      pending.current = null
+    }, 2500)
   }
+
+  useLayoutEffect(() => {
+    if (pending.current !== null) align()
+  })
+
+  useEffect(() => {
+    const root = scroller.current!
+    const release = () => {
+      pending.current = null
+    }
+    root.addEventListener('touchstart', release, { passive: true })
+    root.addEventListener('wheel', release, { passive: true })
+    return () => {
+      root.removeEventListener('touchstart', release)
+      root.removeEventListener('wheel', release)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -109,6 +154,7 @@ export function Reader({ doc, onPageChange, jump }: Props) {
         // An element still on its estimated height would only measure the estimate back.
         if (!element.style.height) heights.current.set(pageNumberOf(element), element.offsetHeight)
       }
+      if (pending.current !== null) align()
     })
 
     for (const element of elements) {
@@ -122,7 +168,7 @@ export function Reader({ doc, onPageChange, jump }: Props) {
       measure.disconnect()
       ratios.current.clear()
     }
-  }, [doc, onPageChange])
+  }, [doc, onPageChange, align])
 
   // Zooming relays out every page, so hold the reader on the line it was already showing.
   useLayoutEffect(() => {
@@ -155,13 +201,14 @@ export function Reader({ doc, onPageChange, jump }: Props) {
       <div className="pages" ref={column}>
         {Array.from({ length: doc.numPages }, (_, index) => index + 1).map((pageNumber) => {
           const show = rendered.has(pageNumber) && width > 0
+          const sized = show && ready.has(pageNumber)
           return (
             <div
               key={pageNumber}
               className="page"
               data-page={pageNumber}
               ref={(el) => register(pageNumber, el)}
-              style={show ? undefined : { height: placeholder(pageNumber) }}
+              style={sized ? undefined : { height: placeholder(pageNumber), overflow: 'hidden' }}
             >
               {show &&
                 (reflows ? (
@@ -171,9 +218,10 @@ export function Reader({ doc, onPageChange, jump }: Props) {
                     width={width}
                     textSize={textSize}
                     onContent={remember}
+                    onReady={markReady}
                   />
                 ) : (
-                  <Page doc={doc} pageNumber={pageNumber} width={width} />
+                  <Page doc={doc} pageNumber={pageNumber} width={width} onReady={markReady} />
                 ))}
             </div>
           )
@@ -185,6 +233,9 @@ export function Reader({ doc, onPageChange, jump }: Props) {
   function placeholder(pageNumber: number) {
     const measured = heights.current.get(pageNumber)
     if (measured) return measured
+    // Pages already laid out are a far better guess for the rest than any formula.
+    const seen = [...heights.current.values()]
+    if (seen.length > 0) return seen.reduce((total, value) => total + value, 0) / seen.length
     const fit = (width || 600) * aspect
     if (!reflows || !first) return fit
     // Reflowed text takes more lines and taller lines as it grows, so page height goes with the square.
