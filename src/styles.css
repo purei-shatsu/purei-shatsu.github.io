@@ -1,0 +1,107 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #e9e9ec;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  background: #1b1b1f;
+  color: #f4f4f6;
+  font-size: 14px;
+}
+
+.topbar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-page {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.reader {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+.page {
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.page-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.opener {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 24px;
+  border: 2px dashed #b4b4bb;
+  border-radius: 12px;
+  color: #45454c;
+}
+
+.opener.dragging {
+  border-color: #1b1b1f;
+  background: #dcdce2;
+}
+
+.opener-hint {
+  margin: 0;
+}
+
+.opener-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background: #1b1b1f;
+  color: #f4f4f6;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.opener-error {
+  margin: 0;
+  color: #a4232b;
+}
