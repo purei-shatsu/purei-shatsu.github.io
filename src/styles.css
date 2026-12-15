@@ -31,6 +31,8 @@ body {
 }
 
 .topbar-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -42,7 +44,8 @@ body {
   opacity: 0.85;
 }
 
-.topbar-jump {
+.topbar-jump,
+.topbar-swap {
   padding: 2px 6px;
   border: none;
   border-radius: 6px;
@@ -50,6 +53,11 @@ body {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.topbar-swap {
+  flex: none;
+  white-space: nowrap;
 }
 
 .topbar-input {

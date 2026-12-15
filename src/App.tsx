@@ -1,32 +1,88 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
+import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
+import { fold } from './storage/events'
 import { Opener } from './components/Opener'
 import { Reader } from './components/Reader'
 import { TopBar } from './components/TopBar'
 
-type Book = { name: string; doc: PDFDocumentProxy }
+type Book = { id: string; name: string; doc: PDFDocumentProxy }
 
 export function App() {
   const [book, setBook] = useState<Book | null>(null)
+  const [booting, setBooting] = useState(true)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const jump = useRef<((page: number) => void) | null>(null)
+  const bookId = useRef<string | null>(null)
+  const restoring = useRef(false)
+  const target = useRef(1)
+  const written = useRef(1)
+  const positions = useRef<Record<string, number>>({})
 
-  const openFile = useCallback(async (file: File) => {
-    setOpening(true)
-    setError(null)
-    try {
-      const doc = await loadPdf(file)
-      setBook({ name: file.name, doc })
-      setPage(1)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setOpening(false)
-    }
+  const show = useCallback((opened: Book) => {
+    const at = positions.current[opened.id] ?? 1
+    bookId.current = opened.id
+    restoring.current = at > 1
+    target.current = at
+    written.current = at
+    setPage(at)
+    setBook(opened)
   }, [])
+
+  const openFile = useCallback(
+    async (file: File) => {
+      setOpening(true)
+      setError(null)
+      try {
+        const id = bookIdFor(file)
+        const bytes = await file.arrayBuffer()
+        await putBook({ id, name: file.name, bytes })
+        await keepOnly(id)
+        await append({ type: 'book-opened', bookId: id, name: file.name })
+        show({ id, name: file.name, doc: await loadPdf(bytes) })
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setOpening(false)
+      }
+    },
+    [show]
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const state = fold(await readLog())
+      positions.current = state.pages
+      const stored = state.book && (await getBook(state.book.id))
+      if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
+      if (!cancelled) setBooting(false)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [show])
+
+  const onPageChange = useCallback((reached: number) => {
+    setPage(reached)
+    if (restoring.current || !bookId.current || reached === written.current) return
+    written.current = reached
+    positions.current[bookId.current] = reached
+    append({ type: 'position', bookId: bookId.current, page: reached })
+  }, [])
+
+  // The restore scroll crosses pages on its way, and those are not places he read to.
+  useEffect(() => {
+    if (!book || !restoring.current) return
+    jump.current?.(target.current)
+    const settled = window.setTimeout(() => {
+      restoring.current = false
+    }, 3000)
+    return () => clearTimeout(settled)
+  }, [book])
 
   // The browser opens a dropped PDF in place of the app unless both events are cancelled.
   useEffect(() => {
@@ -46,9 +102,10 @@ export function App() {
         page={page}
         pageCount={book?.doc.numPages ?? 0}
         onJump={(wanted) => jump.current?.(wanted)}
+        onFile={openFile}
       />
-      {book ? (
-        <Reader doc={book.doc} onPageChange={setPage} jump={jump} />
+      {booting ? null : book ? (
+        <Reader key={book.id} doc={book.doc} onPageChange={onPageChange} jump={jump} />
       ) : (
         <Opener onFile={openFile} opening={opening} error={error} />
       )}

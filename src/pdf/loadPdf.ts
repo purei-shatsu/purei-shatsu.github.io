@@ -3,7 +3,6 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
-export async function loadPdf(file: File): Promise<PDFDocumentProxy> {
-  const data = await file.arrayBuffer()
+export function loadPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
   return getDocument({ data }).promise
 }

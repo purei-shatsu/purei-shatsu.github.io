@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { PickPdf } from './PickPdf'
 
-type Props = { title: string; page: number; pageCount: number; onJump: (page: number) => void }
+type Props = {
+  title: string
+  page: number
+  pageCount: number
+  onJump: (page: number) => void
+  onFile: (file: File) => void
+}
 
-export function TopBar({ title, page, pageCount, onJump }: Props) {
+export function TopBar({ title, page, pageCount, onJump, onFile }: Props) {
   const [typing, setTyping] = useState(false)
   const [value, setValue] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -20,6 +27,11 @@ export function TopBar({ title, page, pageCount, onJump }: Props) {
   return (
     <header className="topbar">
       <span className="topbar-title">{title}</span>
+      {pageCount > 0 && (
+        <PickPdf className="topbar-swap" onFile={onFile}>
+          Open another
+        </PickPdf>
+      )}
       {pageCount > 0 &&
         (typing ? (
           <span className="topbar-page">

@@ -9,7 +9,8 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 )
 
-if ('serviceWorker' in navigator) {
+// Registered only in the build: cache-first against the dev server would serve yesterday's modules.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
   })

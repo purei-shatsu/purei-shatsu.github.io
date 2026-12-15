@@ -1,14 +1,10 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { PickPdf } from './PickPdf'
 
 type Props = { onFile: (file: File) => void; opening: boolean; error: string | null }
 
 export function Opener({ onFile, opening, error }: Props) {
-  const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-
-  const take = (file: File | undefined) => {
-    if (file) onFile(file)
-  }
 
   return (
     <div
@@ -21,24 +17,15 @@ export function Opener({ onFile, opening, error }: Props) {
       onDrop={(event) => {
         event.preventDefault()
         setDragging(false)
-        take(event.dataTransfer.files[0])
+        const file = event.dataTransfer.files[0]
+        if (file) onFile(file)
       }}
     >
       <p className="opener-hint">Drop a PDF here</p>
-      <button className="opener-button" onClick={() => input.current?.click()} disabled={opening}>
+      <PickPdf className="opener-button" onFile={onFile} disabled={opening}>
         {opening ? 'Opening…' : 'Choose a PDF'}
-      </button>
+      </PickPdf>
       {error && <p className="opener-error">{error}</p>}
-      <input
-        ref={input}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        onChange={(event) => {
-          take(event.target.files?.[0])
-          event.target.value = ''
-        }}
-      />
     </div>
   )
 }
