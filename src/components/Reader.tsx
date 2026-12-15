@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { Page } from './Page'
+import { PageMenu } from './PageMenu'
 import { ReflowPage } from './ReflowPage'
 import { extractPageContent, type PageContent } from '../pdf/reflow'
 import { usePinchZoom } from '../input/usePinchZoom'
+import type { Edge } from '../storage/events'
 
 type Props = {
   doc: PDFDocumentProxy
   onPageChange: (page: number) => void
   jump: RefObject<((page: number) => void) | null>
+  first: number
+  last: number
+  onMark: (edge: Edge, page: number) => void
 }
 
 // How far outside the viewport, in viewport heights, a page is kept rendered.
 const RENDER_MARGIN = '150% 0px'
 const TEXT_SIZE_KEY = 'book-reader-text-size'
+// Enough of the menu's own size to keep it on screen when the click lands near an edge.
+const MENU_WIDTH = 240
+const MENU_HEIGHT = 130
 const reflows = matchMedia('(pointer: coarse)').matches
 
-export function Reader({ doc, onPageChange, jump }: Props) {
+export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPage, onMark }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const column = useRef<HTMLDivElement>(null)
   const pages = useRef(new Map<number, HTMLElement>())
@@ -27,6 +35,7 @@ export function Reader({ doc, onPageChange, jump }: Props) {
   const [width, setWidth] = useState(0)
   const [aspect, setAspect] = useState(1.414)
   const [first, setFirst] = useState<PageContent | null>(null)
+  const [menu, setMenu] = useState<{ page: number; x: number; y: number } | null>(null)
   const [rendered, setRendered] = useState<Set<number>>(new Set())
   const [ready, setReady] = useState<Set<number>>(new Set())
   const pending = useRef<number | null>(null)
@@ -197,38 +206,66 @@ export function Reader({ doc, onPageChange, jump }: Props) {
   })
 
   return (
-    <div className={reflows ? 'reader reflowing' : 'reader'} ref={scroller}>
-      <div className="pages" ref={column}>
-        {Array.from({ length: doc.numPages }, (_, index) => index + 1).map((pageNumber) => {
-          const show = rendered.has(pageNumber) && width > 0
-          const sized = show && ready.has(pageNumber)
-          return (
-            <div
-              key={pageNumber}
-              className="page"
-              data-page={pageNumber}
-              ref={(el) => register(pageNumber, el)}
-              style={sized ? undefined : { height: placeholder(pageNumber), overflow: 'hidden' }}
-            >
-              {show &&
-                (reflows ? (
-                  <ReflowPage
-                    doc={doc}
-                    pageNumber={pageNumber}
-                    width={width}
-                    textSize={textSize}
-                    onContent={remember}
-                    onReady={markReady}
-                  />
-                ) : (
-                  <Page doc={doc} pageNumber={pageNumber} width={width} onReady={markReady} />
-                ))}
-            </div>
-          )
-        })}
+    <>
+      <div className={reflows ? 'reader reflowing' : 'reader'} ref={scroller}>
+        <div className="pages" ref={column}>
+          {Array.from({ length: doc.numPages }, (_, index) => index + 1).map((pageNumber) => {
+            const show = rendered.has(pageNumber) && width > 0
+            const sized = show && ready.has(pageNumber)
+            return (
+              <div
+                key={pageNumber}
+                className={marks(pageNumber)}
+                data-page={pageNumber}
+                ref={(el) => register(pageNumber, el)}
+                onContextMenu={(event) => {
+                  if (reflows) return
+                  event.preventDefault()
+                  setMenu({
+                    page: pageNumber,
+                    x: Math.min(event.clientX, innerWidth - MENU_WIDTH),
+                    y: Math.min(event.clientY, innerHeight - MENU_HEIGHT),
+                  })
+                }}
+                style={sized ? undefined : { height: placeholder(pageNumber), overflow: 'hidden' }}
+              >
+                {show &&
+                  (reflows ? (
+                    <ReflowPage
+                      doc={doc}
+                      pageNumber={pageNumber}
+                      width={width}
+                      textSize={textSize}
+                      onContent={remember}
+                      onReady={markReady}
+                    />
+                  ) : (
+                    <Page doc={doc} pageNumber={pageNumber} width={width} onReady={markReady} />
+                  ))}
+              </div>
+            )
+          })}
+        </div>
       </div>
-    </div>
+      {menu && (
+        <PageMenu
+          {...menu}
+          first={firstPage}
+          last={lastPage}
+          pageCount={doc.numPages}
+          onMark={onMark}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   )
+
+  function marks(pageNumber: number) {
+    const classes = ['page']
+    if (pageNumber === firstPage) classes.push('is-first')
+    if (pageNumber === lastPage) classes.push('is-last')
+    return classes.join(' ')
+  }
 
   function placeholder(pageNumber: number) {
     const measured = heights.current.get(pageNumber)

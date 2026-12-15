@@ -1,5 +1,5 @@
 // Mounts the reader, or a single reflowed page, so either can be screenshotted headlessly:
-// /tools/view.html?mode=reader|reflow&pdf=<url>&page=<n>&size=<px>&jump=<n>
+// /tools/view.html?mode=reader|reflow&pdf=<url>&page=<n>&size=<px>&jump=<n>&first=<n>&last=<n>
 import { createRoot } from 'react-dom/client'
 import { getDocument } from 'pdfjs-dist'
 import '../src/pdf/loadPdf'
@@ -30,7 +30,14 @@ createRoot(document.getElementById('root')!).render(
     </div>
   ) : (
     <div className="app">
-      <Reader doc={doc} onPageChange={(page) => (reported = page)} jump={jump} />
+      <Reader
+        doc={doc}
+        onPageChange={(page) => (reported = page)}
+        jump={jump}
+        first={Number(params.get('first') ?? 1)}
+        last={Number(params.get('last') ?? doc.numPages)}
+        onMark={() => {}}
+      />
     </div>
   )
 )

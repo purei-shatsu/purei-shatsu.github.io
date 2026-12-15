@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
 import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
-import { fold } from './storage/events'
+import { fold, type Bounds, type Edge } from './storage/events'
 import { Opener } from './components/Opener'
 import { Reader } from './components/Reader'
 import { TopBar } from './components/TopBar'
@@ -15,16 +15,20 @@ export function App() {
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
+  const [bounds, setBounds] = useState({ first: 1, last: 1 })
   const jump = useRef<((page: number) => void) | null>(null)
   const bookId = useRef<string | null>(null)
   const restoring = useRef(false)
   const target = useRef(1)
   const written = useRef(1)
   const positions = useRef<Record<string, number>>({})
+  const marked = useRef<Record<string, Bounds>>({})
 
   const show = useCallback((opened: Book) => {
     const at = positions.current[opened.id] ?? 1
+    const saved = marked.current[opened.id]
     bookId.current = opened.id
+    setBounds({ first: saved?.first ?? 1, last: saved?.last ?? opened.doc.numPages })
     restoring.current = at > 1
     target.current = at
     written.current = at
@@ -57,6 +61,7 @@ export function App() {
     ;(async () => {
       const state = fold(await readLog())
       positions.current = state.pages
+      marked.current = state.bounds
       const stored = state.book && (await getBook(state.book.id))
       if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
       if (!cancelled) setBooting(false)
@@ -72,6 +77,13 @@ export function App() {
     written.current = reached
     positions.current[bookId.current] = reached
     append({ type: 'position', bookId: bookId.current, page: reached })
+  }, [])
+
+  const mark = useCallback((edge: Edge, at: number) => {
+    const id = bookId.current!
+    marked.current[id] = { ...marked.current[id], [edge]: at }
+    setBounds((currently) => ({ ...currently, [edge]: at }))
+    append({ type: 'bound', bookId: id, edge, page: at })
   }, [])
 
   // The restore scroll crosses pages on its way, and those are not places he read to.
@@ -105,7 +117,15 @@ export function App() {
         onFile={openFile}
       />
       {booting ? null : book ? (
-        <Reader key={book.id} doc={book.doc} onPageChange={onPageChange} jump={jump} />
+        <Reader
+          key={book.id}
+          doc={book.doc}
+          onPageChange={onPageChange}
+          jump={jump}
+          first={bounds.first}
+          last={bounds.last}
+          onMark={mark}
+        />
       ) : (
         <Opener onFile={openFile} opening={opening} error={error} />
       )}
