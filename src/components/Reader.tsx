@@ -21,7 +21,7 @@ const RENDER_MARGIN = '150% 0px'
 const TEXT_SIZE_KEY = 'book-reader-text-size'
 // Enough of the menu's own size to keep it on screen when the click lands near an edge.
 const MENU_WIDTH = 240
-const MENU_HEIGHT = 130
+const MENU_HEIGHT = 100
 const reflows = matchMedia('(pointer: coarse)').matches
 
 export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPage, onMark }: Props) {
@@ -252,7 +252,6 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
           {...menu}
           first={firstPage}
           last={lastPage}
-          pageCount={doc.numPages}
           onMark={onMark}
           onClose={() => setMenu(null)}
         />

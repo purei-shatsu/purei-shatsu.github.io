@@ -7,12 +7,11 @@ type Props = {
   y: number
   first: number
   last: number
-  pageCount: number
   onMark: (edge: Edge, page: number) => void
   onClose: () => void
 }
 
-export function PageMenu({ page, x, y, first, last, pageCount, onMark, onClose }: Props) {
+export function PageMenu({ page, x, y, first, last, onMark, onClose }: Props) {
   useEffect(() => {
     // pointerdown runs before the item's own click, so closing on it would unmount the button first.
     const close = (event: Event) => {
@@ -45,17 +44,6 @@ export function PageMenu({ page, x, y, first, last, pageCount, onMark, onClose }
       {page >= first && (
         <button className="menu-item" onClick={() => pick('last', page)}>
           Mark as the last page of the book
-        </button>
-      )}
-      {(first > 1 || last < pageCount) && (
-        <button
-          className="menu-item"
-          onClick={() => {
-            onMark('first', 1)
-            pick('last', pageCount)
-          }}
-        >
-          Reset to the whole PDF
         </button>
       )}
     </div>
