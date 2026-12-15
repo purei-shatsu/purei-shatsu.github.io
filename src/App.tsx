@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
 import { Opener } from './components/Opener'
@@ -12,6 +12,7 @@ export function App() {
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
+  const jump = useRef<((page: number) => void) | null>(null)
 
   const openFile = useCallback(async (file: File) => {
     setOpening(true)
@@ -44,9 +45,10 @@ export function App() {
         title={book ? book.name : 'Book Reader'}
         page={page}
         pageCount={book?.doc.numPages ?? 0}
+        onJump={(wanted) => jump.current?.(wanted)}
       />
       {book ? (
-        <Reader doc={book.doc} onPageChange={setPage} />
+        <Reader doc={book.doc} onPageChange={setPage} jump={jump} />
       ) : (
         <Opener onFile={openFile} opening={opening} error={error} />
       )}

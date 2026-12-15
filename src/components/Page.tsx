@@ -1,28 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 
-type Props = {
-  doc: PDFDocumentProxy
-  pageNumber: number
-  width: number
-  aspect: number
-  render: boolean
-  register: (pageNumber: number, element: HTMLElement | null) => void
-}
+type Props = { doc: PDFDocumentProxy; pageNumber: number; width: number }
 
-export function Page({ doc, pageNumber, width, aspect, render, register }: Props) {
+export function Page({ doc, pageNumber, width }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [ownAspect, setOwnAspect] = useState<number | null>(null)
 
   useEffect(() => {
-    if (!render || width === 0) return
+    if (width === 0) return
     let task: RenderTask | null = null
     let cancelled = false
 
     doc.getPage(pageNumber).then((page) => {
-      const unscaled = page.getViewport({ scale: 1 })
-      setOwnAspect(unscaled.height / unscaled.width)
       if (cancelled) return
+      const unscaled = page.getViewport({ scale: 1 })
       const viewport = page.getViewport({ scale: (width / unscaled.width) * devicePixelRatio })
       const element = canvas.current!
       element.width = Math.floor(viewport.width)
@@ -38,13 +29,7 @@ export function Page({ doc, pageNumber, width, aspect, render, register }: Props
       cancelled = true
       task?.cancel()
     }
-  }, [doc, pageNumber, width, render])
+  }, [doc, pageNumber, width])
 
-  const height = Math.round(width * (ownAspect ?? aspect))
-
-  return (
-    <div className="page" data-page={pageNumber} ref={(el) => register(pageNumber, el)} style={{ height }}>
-      {render && <canvas ref={canvas} className="page-canvas" />}
-    </div>
-  )
+  return <canvas ref={canvas} className="page-canvas" />
 }

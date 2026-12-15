@@ -42,11 +42,46 @@ body {
   opacity: 0.85;
 }
 
+.topbar-jump {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: #2e2e35;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.topbar-input {
+  width: 4ch;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: #f4f4f6;
+  color: #1b1b1f;
+  font: inherit;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.topbar-input::-webkit-outer-spin-button,
+.topbar-input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
 .reader {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Vertical scrolling stays with the browser; the second finger is ours. */
+.reader.reflowing {
+  touch-action: pan-y;
 }
 
 .pages {
@@ -66,7 +101,33 @@ body {
 .page-canvas {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+}
+
+.reflow {
+  padding: 1.2em 1em;
+  color: #15151a;
+  line-height: 1.45;
+  text-align: justify;
+  hyphens: auto;
+}
+
+.reflow-text {
+  margin: 0 0 0.7em;
+}
+
+.reflow-text.centered {
+  text-align: center;
+}
+
+.reflow-text:last-child {
+  margin-bottom: 0;
+}
+
+.reflow-figure {
+  display: block;
+  height: auto;
+  margin: 0.8em auto;
 }
 
 .opener {
