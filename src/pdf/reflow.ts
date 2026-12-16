@@ -10,6 +10,7 @@ export type PageContent = {
   pageWidth: number
   pageHeight: number
   bodySize: number
+  contentBottom: number
   blocks: Block[]
 }
 
@@ -41,7 +42,12 @@ export async function extractPageContent(
   for (const rect of figures) blocks.push({ kind: 'figure', top: rect.y, rect })
   blocks.sort((a, b) => a.top - b.top)
 
-  return { pageWidth: viewport.width, pageHeight: viewport.height, bodySize, blocks }
+  const contentBottom = Math.max(
+    ...lines.map((line) => line.y),
+    ...figures.map((rect) => rect.y + rect.height)
+  )
+
+  return { pageWidth: viewport.width, pageHeight: viewport.height, bodySize, contentBottom, blocks }
 }
 
 type TextItemLike = { str: string; width: number; transform: number[] }

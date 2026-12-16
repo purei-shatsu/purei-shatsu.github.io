@@ -44,6 +44,16 @@ body {
   opacity: 0.85;
 }
 
+.topbar-stop {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.topbar-stop.is-past {
+  opacity: 0.25;
+}
+
 .topbar-jump,
 .topbar-swap {
   padding: 2px 6px;

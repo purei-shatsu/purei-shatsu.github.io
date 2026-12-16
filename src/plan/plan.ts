@@ -14,6 +14,12 @@ export function todayIso() {
   return iso(now.getFullYear(), now.getMonth() + 1, now.getDate())
 }
 
+// Local midnight as a timestamp: where the log is cut to find the page today started on.
+export function startOfToday() {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+}
+
 export function shiftDays(date: string, by: number) {
   const [year, month, day] = date.split('-').map(Number)
   const moved = new Date(year, month - 1, day + by)

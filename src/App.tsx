@@ -3,7 +3,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
 import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
 import { fold, type Bounds, type Edge } from './storage/events'
-import { EMPTY, type Plan } from './plan/plan'
+import { EMPTY, figures, type Plan } from './plan/plan'
+import { chapterStarts, findStop } from './plan/stops'
 import { PlanScreen } from './components/PlanScreen'
 import { Opener } from './components/Opener'
 import { Reader } from './components/Reader'
@@ -20,6 +21,8 @@ export function App() {
   const [bounds, setBounds] = useState({ first: 1, last: 1 })
   const [plan, setPlan] = useState<Plan>(EMPTY)
   const [planning, setPlanning] = useState(false)
+  const [dayStart, setDayStart] = useState(1)
+  const [stop, setStop] = useState<number | null>(null)
   const jump = useRef<((page: number) => void) | null>(null)
   const bookId = useRef<string | null>(null)
   const restoring = useRef(false)
@@ -27,6 +30,7 @@ export function App() {
   const written = useRef(1)
   const positions = useRef<Record<string, number>>({})
   const marked = useRef<Record<string, Bounds>>({})
+  const started = useRef<Record<string, number>>({})
   const plans = useRef<Record<string, Plan>>({})
 
   const show = useCallback((opened: Book) => {
@@ -36,6 +40,8 @@ export function App() {
     setBounds({ first: saved?.first ?? 1, last: saved?.last ?? opened.doc.numPages })
     setPlan(plans.current[opened.id] ?? EMPTY)
     setPlanning(false)
+    setDayStart(started.current[opened.id] ?? at)
+    setStop(null)
     restoring.current = at > 1
     target.current = at
     written.current = at
@@ -68,6 +74,7 @@ export function App() {
     ;(async () => {
       const state = fold(await readLog())
       positions.current = state.pages
+      started.current = state.starts
       marked.current = state.bounds
       plans.current = state.plans
       const stored = state.book && (await getBook(state.book.id))
@@ -109,6 +116,27 @@ export function App() {
     append({ type: 'reading-day', bookId: id, date, planned })
   }, [])
 
+  // The stop is where the day's average lands once it is pulled onto the nearest chapter end,
+  // so it moves with the plan and with where yesterday left off, not with the page on screen.
+  useEffect(() => {
+    if (!book) return
+    const { perSession } = figures(plan, dayStart, bounds.first, bounds.last)
+    if (perSession === null) {
+      setStop(null)
+      return
+    }
+    const from = Math.max(dayStart, bounds.first)
+    let cancelled = false
+    ;(async () => {
+      const starts = await chapterStarts(book.doc)
+      const reached = await findStop(book.doc, Math.min(bounds.last, from + perSession - 1), from, bounds.last, starts)
+      if (!cancelled) setStop(reached)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [book, plan, dayStart, bounds])
+
   // The restore scroll crosses pages on its way, and those are not places he read to.
   useEffect(() => {
     if (!book || !restoring.current) return
@@ -136,6 +164,7 @@ export function App() {
         title={book ? book.name : 'Book Reader'}
         page={page}
         pageCount={book?.doc.numPages ?? 0}
+        stop={stop}
         onJump={(wanted) => jump.current?.(wanted)}
         onFile={openFile}
         onPlan={book ? () => setPlanning(true) : undefined}

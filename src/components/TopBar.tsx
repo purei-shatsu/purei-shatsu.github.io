@@ -5,12 +5,13 @@ type Props = {
   title: string
   page: number
   pageCount: number
+  stop: number | null
   onJump: (page: number) => void
   onFile: (file: File) => void
   onPlan?: () => void
 }
 
-export function TopBar({ title, page, pageCount, onJump, onFile, onPlan }: Props) {
+export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan }: Props) {
   const [typing, setTyping] = useState(false)
   const [value, setValue] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -37,6 +38,11 @@ export function TopBar({ title, page, pageCount, onJump, onFile, onPlan }: Props
         <PickPdf className="topbar-swap" onFile={onFile}>
           Open another
         </PickPdf>
+      )}
+      {stop !== null && (
+        <span className={page > stop ? 'topbar-stop is-past' : 'topbar-stop'} title="Where today's reading ends">
+          {'→ ' + stop}
+        </span>
       )}
       {pageCount > 0 &&
         (typing ? (

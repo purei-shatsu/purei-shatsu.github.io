@@ -1,4 +1,4 @@
-import { EMPTY, type Plan } from '../plan/plan'
+import { EMPTY, startOfToday, type Plan } from '../plan/plan'
 
 export type Envelope = { id: string; device: string; seq: number; at: number }
 
@@ -17,16 +17,25 @@ export type AppEvent = Envelope & Body
 export type State = {
   book: { id: string; name: string } | null
   pages: Record<string, number>
+  starts: Record<string, number>
   bounds: Record<string, Bounds>
   plans: Record<string, Plan>
 }
 
 // Logs arrive from several devices at once, so the fold has to be the same whatever order they land in.
 export function fold(events: AppEvent[]): State {
-  const state: State = { book: null, pages: {}, bounds: {}, plans: {} }
+  const state: State = { book: null, pages: {}, starts: {}, bounds: {}, plans: {} }
+  const midnight = startOfToday()
   for (const event of [...events].sort(order)) {
     if (event.type === 'book-opened') state.book = { id: event.bookId, name: event.name }
-    if (event.type === 'position') state.pages[event.bookId] = event.page
+    if (event.type === 'position') {
+      state.pages[event.bookId] = event.page
+      // Where today's session began: the last page of yesterday, or the first one of a book
+      // picked up for the first time today.
+      if (event.at < midnight || state.starts[event.bookId] === undefined) {
+        state.starts[event.bookId] = event.page
+      }
+    }
     // Each edge is its own event, so marking one never writes the other back.
     if (event.type === 'bound') {
       state.bounds[event.bookId] = { ...state.bounds[event.bookId], [event.edge]: event.page }
