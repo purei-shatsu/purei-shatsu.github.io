@@ -217,6 +217,33 @@ body {
   border-radius: 6px 0 0 0;
 }
 
+.page.ends-chapter {
+  border-bottom: 3px solid #2f6f4f;
+}
+
+.page.ends-blank {
+  border-bottom: 3px dashed #8a6d2f;
+}
+
+.page-end {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 1px 6px;
+  border-radius: 0 6px 0 0;
+  color: #f4f4f6;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.page-end.is-chapter {
+  background: #2f6f4f;
+}
+
+.page-end.is-blank {
+  background: #8a6d2f;
+}
+
 .menu {
   position: fixed;
   z-index: 10;

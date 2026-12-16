@@ -10,6 +10,8 @@ const HEADING_EM = 1.25
 // and on the book measured here no chapter ended with less than a quarter free.
 const BLANK = 0.25
 
+export type Ending = 'chapter' | 'blank'
+
 const extracted = new WeakMap<PDFDocumentProxy, Map<number, Promise<PageContent | null>>>()
 const outlines = new WeakMap<PDFDocumentProxy, Promise<number[]>>()
 
@@ -47,17 +49,32 @@ export async function findStop(
   upper: number,
   starts: number[]
 ): Promise<number> {
-  const ends = starts.length > 0 ? new Set(starts.map((page) => page - 1)) : null
   const around = ring(target, lower, upper)
-  // The bookmarks are the author's own structure, so where there are any the guesswork sits
-  // them out: measured on a real book, blank space alone missed a quarter of the chapter ends.
   for (const page of around) {
-    if (ends ? ends.has(page) : await heads(doc, page + 1)) return page
+    if (await closesChapter(doc, page, starts)) return page
   }
   for (const page of around) {
     if (await blank(doc, page)) return page
   }
   return target
+}
+
+/** Why a page reads like a place to stop, in the order findStop prefers; null when it doesn't. */
+export async function ending(
+  doc: PDFDocumentProxy,
+  page: number,
+  starts: number[]
+): Promise<Ending | null> {
+  if (await closesChapter(doc, page, starts)) return 'chapter'
+  if (await blank(doc, page)) return 'blank'
+  return null
+}
+
+// The bookmarks are the author's own structure, so where there are any the guesswork sits
+// them out: measured on a real book, blank space alone missed a quarter of the chapter ends.
+function closesChapter(doc: PDFDocumentProxy, page: number, starts: number[]) {
+  if (starts.length > 0) return starts.includes(page + 1)
+  return heads(doc, page + 1)
 }
 
 // Pages around the average, nearest first, the earlier of two equally far ones first: a stop

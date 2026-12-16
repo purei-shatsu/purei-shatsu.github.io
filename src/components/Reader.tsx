@@ -5,6 +5,7 @@ import { PageMenu } from './PageMenu'
 import { ReflowPage } from './ReflowPage'
 import { extractPageContent, type PageContent } from '../pdf/reflow'
 import { usePinchZoom } from '../input/usePinchZoom'
+import { chapterStarts, ending, type Ending } from '../plan/stops'
 import type { Edge } from '../storage/events'
 
 type Props = {
@@ -23,6 +24,7 @@ const TEXT_SIZE_KEY = 'book-reader-text-size'
 const MENU_WIDTH = 240
 const MENU_HEIGHT = 100
 const reflows = matchMedia('(pointer: coarse)').matches
+const LABELS: Record<Ending, string> = { chapter: 'chapter ends here', blank: 'space left below' }
 
 export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPage, onMark }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
@@ -37,6 +39,8 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
   const [first, setFirst] = useState<PageContent | null>(null)
   const [menu, setMenu] = useState<{ page: number; x: number; y: number } | null>(null)
   const [rendered, setRendered] = useState<Set<number>>(new Set())
+  const [endings, setEndings] = useState(new Map<number, Ending>())
+  const asked = useRef(new Set<number>())
   const [ready, setReady] = useState<Set<number>>(new Set())
   const pending = useRef<number | null>(null)
   const settle = useRef(0)
@@ -179,6 +183,26 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
     }
   }, [doc, onPageChange, align])
 
+  // Each page is judged as it comes into view rather than the book scanned up front, which would
+  // read every page off the file before the first one showed.
+  useEffect(() => {
+    const pending = [...rendered].filter((pageNumber) => !asked.current.has(pageNumber))
+    if (pending.length === 0) return
+    for (const pageNumber of pending) asked.current.add(pageNumber)
+    let cancelled = false
+    ;(async () => {
+      const starts = await chapterStarts(doc)
+      for (const pageNumber of pending) {
+        const kind = await ending(doc, pageNumber, starts)
+        if (cancelled) return
+        if (kind) setEndings((currently) => new Map(currently).set(pageNumber, kind))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [doc, rendered])
+
   // Zooming relays out every page, so hold the reader on the line it was already showing.
   useLayoutEffect(() => {
     const spot = anchor.current
@@ -229,6 +253,11 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
                 }}
                 style={sized ? undefined : { height: placeholder(pageNumber), overflow: 'hidden' }}
               >
+                {endings.has(pageNumber) && (
+                  <span className={'page-end is-' + endings.get(pageNumber)}>
+                    {LABELS[endings.get(pageNumber)!]}
+                  </span>
+                )}
                 {show &&
                   (reflows ? (
                     <ReflowPage
@@ -263,6 +292,7 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
     const classes = ['page']
     if (pageNumber === firstPage) classes.push('is-first')
     if (pageNumber === lastPage) classes.push('is-last')
+    if (endings.has(pageNumber)) classes.push('ends-' + endings.get(pageNumber))
     return classes.join(' ')
   }
 
