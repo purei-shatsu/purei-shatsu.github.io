@@ -185,22 +185,19 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
 
   // Each page is judged as it comes into view rather than the book scanned up front, which would
   // read every page off the file before the first one showed.
+  // Scrolling changes what is rendered every few frames, and a page claimed here is never
+  // claimed again, so this run has to finish the pages it took even once another has started.
   useEffect(() => {
-    const pending = [...rendered].filter((pageNumber) => !asked.current.has(pageNumber))
-    if (pending.length === 0) return
-    for (const pageNumber of pending) asked.current.add(pageNumber)
-    let cancelled = false
+    const waiting = [...rendered].filter((pageNumber) => !asked.current.has(pageNumber))
+    if (waiting.length === 0) return
+    for (const pageNumber of waiting) asked.current.add(pageNumber)
     ;(async () => {
       const starts = await chapterStarts(doc)
-      for (const pageNumber of pending) {
+      for (const pageNumber of waiting) {
         const kind = await ending(doc, pageNumber, starts)
-        if (cancelled) return
         if (kind) setEndings((currently) => new Map(currently).set(pageNumber, kind))
       }
     })()
-    return () => {
-      cancelled = true
-    }
   }, [doc, rendered])
 
   // Zooming relays out every page, so hold the reader on the line it was already showing.
