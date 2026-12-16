@@ -42,6 +42,10 @@ export function deviceId() {
   return id
 }
 
+export function noteId() {
+  return `${deviceId()}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+}
+
 export function bookIdFor(file: File) {
   return `${file.name}:${file.size}`
 }

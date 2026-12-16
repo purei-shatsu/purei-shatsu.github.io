@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { Page } from './Page'
 import { PageMenu } from './PageMenu'
 import { ReflowPage } from './ReflowPage'
 import { extractPageContent, type PageContent } from '../pdf/reflow'
+import { NoteBox } from './NoteBox'
 import { usePinchZoom } from '../input/usePinchZoom'
+import type { Anchor, Note } from '../notes/anchor'
+import { noteId } from '../storage/db'
 import { chapterStarts, ending, type Ending } from '../plan/stops'
 import type { Edge } from '../storage/events'
 
@@ -15,6 +18,9 @@ type Props = {
   first: number
   last: number
   onMark: (edge: Edge, page: number) => void
+  notes: Note[]
+  onSaveNote: (note: Note) => void
+  onDeleteNote: (id: string) => void
 }
 
 // How far outside the viewport, in viewport heights, a page is kept rendered.
@@ -25,8 +31,32 @@ const MENU_WIDTH = 240
 const MENU_HEIGHT = 100
 const reflows = matchMedia('(pointer: coarse)').matches
 const LABELS: Record<Ending, string> = { chapter: 'chapter ends here', blank: 'space left below' }
+const EMPTY_NOTES: Note[] = []
+const BOX_WIDTH = 320
+const BOX_HEIGHT = 220
 
-export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPage, onMark }: Props) {
+type Spot = { x: number; y: number }
+
+// The box is fixed, so it has to be pulled back inside the window when the selection sits at an edge.
+function boxAt(spot: Spot | null): Spot | null {
+  if (!spot) return null
+  return {
+    x: Math.max(8, Math.min(spot.x - BOX_WIDTH / 2, innerWidth - BOX_WIDTH - 8)),
+    y: Math.max(8, Math.min(spot.y + 16, innerHeight - BOX_HEIGHT)),
+  }
+}
+
+export function Reader({
+  doc,
+  onPageChange,
+  jump,
+  first: firstPage,
+  last: lastPage,
+  onMark,
+  notes,
+  onSaveNote,
+  onDeleteNote,
+}: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const column = useRef<HTMLDivElement>(null)
   const pages = useRef(new Map<number, HTMLElement>())
@@ -38,6 +68,8 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
   const [aspect, setAspect] = useState(1.414)
   const [first, setFirst] = useState<PageContent | null>(null)
   const [menu, setMenu] = useState<{ page: number; x: number; y: number } | null>(null)
+  const [offer, setOffer] = useState<{ note: Note; x: number; y: number } | null>(null)
+  const [editing, setEditing] = useState<{ note: Note; saved: boolean; at: Spot | null } | null>(null)
   const [rendered, setRendered] = useState<Set<number>>(new Set())
   const [endings, setEndings] = useState(new Map<number, Ending>())
   const asked = useRef(new Set<number>())
@@ -67,6 +99,40 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
       return next
     })
   }, [])
+
+  const onPage = useMemo(() => {
+    const grouped = new Map<number, Note[]>()
+    for (const note of notes) grouped.set(note.page, [...(grouped.get(note.page) ?? []), note])
+    return grouped
+  }, [notes])
+
+  const select = useCallback((anchor: Anchor, at?: Spot) => {
+    const note = { ...anchor, id: noteId(), body: '' }
+    if (at) setOffer({ note, x: at.x, y: at.y })
+    else setEditing({ note, saved: false, at: null })
+  }, [])
+
+  const openNote = useCallback(
+    (id: string, at?: Spot) => {
+      const note = notes.find((kept) => kept.id === id)
+      if (note) setEditing({ note, saved: true, at: at ?? null })
+    },
+    [notes]
+  )
+
+  // The button hangs over a selection on the page, so it goes as soon as the page moves under it.
+  useEffect(() => {
+    if (!offer) return
+    const drop = (event: Event) => {
+      if (!(event.target as Element).closest?.('.note-button')) setOffer(null)
+    }
+    window.addEventListener('pointerdown', drop)
+    window.addEventListener('wheel', drop, { passive: true })
+    return () => {
+      window.removeEventListener('pointerdown', drop)
+      window.removeEventListener('wheel', drop)
+    }
+  }, [offer])
 
   // Every page below the target is still a guessed height, so one scroll lands near it at best.
   // Keep pulling the target back to the top until the pages around it have settled on real heights.
@@ -262,17 +328,56 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
                       pageNumber={pageNumber}
                       width={width}
                       textSize={textSize}
+                      notes={onPage.get(pageNumber) ?? EMPTY_NOTES}
                       onContent={remember}
                       onReady={markReady}
+                      onSelect={select}
+                      onOpenNote={openNote}
                     />
                   ) : (
-                    <Page doc={doc} pageNumber={pageNumber} width={width} onReady={markReady} />
+                    <Page
+                      doc={doc}
+                      pageNumber={pageNumber}
+                      width={width}
+                      onReady={markReady}
+                      notes={onPage.get(pageNumber) ?? EMPTY_NOTES}
+                      onSelect={select}
+                      onOpenNote={openNote}
+                    />
                   ))}
               </div>
             )
           })}
         </div>
       </div>
+      {offer && (
+        <button
+          className="note-button"
+          style={{ left: Math.min(offer.x, innerWidth - 80), top: Math.max(8, offer.y - 44) }}
+          onClick={() => {
+            setEditing({ note: offer.note, saved: false, at: { x: offer.x, y: offer.y } })
+            setOffer(null)
+          }}
+        >
+          Note
+        </button>
+      )}
+      {editing && (
+        <NoteBox
+          note={editing.note}
+          saved={editing.saved}
+          at={boxAt(editing.at)}
+          onSave={(body) => {
+            onSaveNote({ ...editing.note, body })
+            close()
+          }}
+          onDelete={() => {
+            onDeleteNote(editing.note.id)
+            close()
+          }}
+          onClose={close}
+        />
+      )}
       {menu && (
         <PageMenu
           {...menu}
@@ -284,6 +389,11 @@ export function Reader({ doc, onPageChange, jump, first: firstPage, last: lastPa
       )}
     </>
   )
+
+  function close() {
+    setEditing(null)
+    getSelection()?.removeAllRanges()
+  }
 
   function marks(pageNumber: number) {
     const classes = ['page']

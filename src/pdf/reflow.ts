@@ -235,3 +235,19 @@ function overlaps(a: Rect, b: Rect, slack: number) {
     b.y < a.y + a.height + slack
   )
 }
+
+/** The page as one string, with where each block's text starts in it; a figure has no place in it. */
+export function textOf(content: PageContent) {
+  const offsets: number[] = []
+  let text = ''
+  for (const block of content.blocks) {
+    if (block.kind !== 'text') {
+      offsets.push(-1)
+      continue
+    }
+    if (text) text += '\n'
+    offsets.push(text.length)
+    text += block.text
+  }
+  return { text, offsets }
+}

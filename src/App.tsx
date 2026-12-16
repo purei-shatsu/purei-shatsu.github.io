@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
 import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
 import { fold, type Bounds, type Edge } from './storage/events'
+import type { Note } from './notes/anchor'
 import { EMPTY, figures, type Plan } from './plan/plan'
 import { chapterStarts, findStop } from './plan/stops'
 import { PlanScreen } from './components/PlanScreen'
@@ -23,6 +24,7 @@ export function App() {
   const [planning, setPlanning] = useState(false)
   const [dayStart, setDayStart] = useState(1)
   const [stop, setStop] = useState<number | null>(null)
+  const [notes, setNotes] = useState<Note[]>([])
   const jump = useRef<((page: number) => void) | null>(null)
   const bookId = useRef<string | null>(null)
   const restoring = useRef(false)
@@ -32,6 +34,7 @@ export function App() {
   const marked = useRef<Record<string, Bounds>>({})
   const started = useRef<Record<string, number>>({})
   const plans = useRef<Record<string, Plan>>({})
+  const noted = useRef<Record<string, Record<string, Note>>>({})
 
   const show = useCallback((opened: Book) => {
     const at = positions.current[opened.id] ?? 1
@@ -42,6 +45,7 @@ export function App() {
     setPlanning(false)
     setDayStart(started.current[opened.id] ?? at)
     setStop(null)
+    setNotes(Object.values(noted.current[opened.id] ?? {}))
     restoring.current = at > 1
     target.current = at
     written.current = at
@@ -77,6 +81,7 @@ export function App() {
       started.current = state.starts
       marked.current = state.bounds
       plans.current = state.plans
+      noted.current = state.notes
       const stored = state.book && (await getBook(state.book.id))
       if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
       if (!cancelled) setBooting(false)
@@ -114,6 +119,21 @@ export function App() {
     plans.current[id] = { ...current, days: { ...current.days, [date]: planned } }
     setPlan(plans.current[id])
     append({ type: 'reading-day', bookId: id, date, planned })
+  }, [])
+
+  const saveNote = useCallback((note: Note) => {
+    const id = bookId.current!
+    noted.current[id] = { ...noted.current[id], [note.id]: note }
+    setNotes(Object.values(noted.current[id]))
+    append({ type: 'note', bookId: id, note })
+  }, [])
+
+  const deleteNote = useCallback((noteId: string) => {
+    const id = bookId.current!
+    const { [noteId]: _removed, ...rest } = noted.current[id] ?? {}
+    noted.current[id] = rest
+    setNotes(Object.values(rest))
+    append({ type: 'note-removed', bookId: id, noteId })
   }, [])
 
   // The stop is where the day's average lands once it is pulled onto the nearest chapter end,
@@ -178,6 +198,9 @@ export function App() {
           first={bounds.first}
           last={bounds.last}
           onMark={mark}
+          notes={notes}
+          onSaveNote={saveNote}
+          onDeleteNote={deleteNote}
         />
       ) : (
         <Opener onFile={openFile} opening={opening} error={error} />

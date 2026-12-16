@@ -13,6 +13,9 @@ const doc = await getDocument({ data }).promise
 const pageNumber = Number(params.get('page') ?? 1)
 const jump: { current: ((page: number) => void) | null } = { current: null }
 let reported = 0
+// ?note=<text> drops a note on the page without going through the gesture, to see it drawn.
+const wanted = params.get('note')
+const notes = wanted ? [{ id: 'check', page: pageNumber, text: wanted, before: '', after: '', body: 'check' }] : []
 
 createRoot(document.getElementById('root')!).render(
   params.get('mode') === 'reflow' ? (
@@ -23,8 +26,11 @@ createRoot(document.getElementById('root')!).render(
           pageNumber={pageNumber}
           width={document.body.clientWidth}
           textSize={Number(params.get('size') ?? 18)}
+          notes={notes}
           onContent={() => {}}
           onReady={() => {}}
+          onSelect={() => {}}
+          onOpenNote={() => {}}
         />
       </div>
     </div>
@@ -37,6 +43,9 @@ createRoot(document.getElementById('root')!).render(
         first={Number(params.get('first') ?? 1)}
         last={Number(params.get('last') ?? doc.numPages)}
         onMark={() => {}}
+        notes={notes}
+        onSaveNote={() => {}}
+        onDeleteNote={() => {}}
       />
     </div>
   )

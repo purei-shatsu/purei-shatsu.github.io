@@ -1,4 +1,5 @@
 import { EMPTY, startOfToday, type Plan } from '../plan/plan'
+import type { Note } from '../notes/anchor'
 
 export type Envelope = { id: string; device: string; seq: number; at: number }
 
@@ -7,11 +8,13 @@ export type PositionSet = { type: 'position'; bookId: string; page: number }
 export type BoundSet = { type: 'bound'; bookId: string; edge: Edge; page: number }
 export type MeetingSet = { type: 'meeting'; bookId: string; date: string }
 export type ReadingDaySet = { type: 'reading-day'; bookId: string; date: string; planned: boolean }
+export type NoteSet = { type: 'note'; bookId: string; note: Note }
+export type NoteRemoved = { type: 'note-removed'; bookId: string; noteId: string }
 
 export type Edge = 'first' | 'last'
 export type Bounds = { first?: number; last?: number }
 
-export type Body = BookOpened | PositionSet | BoundSet | MeetingSet | ReadingDaySet
+export type Body = BookOpened | PositionSet | BoundSet | MeetingSet | ReadingDaySet | NoteSet | NoteRemoved
 export type AppEvent = Envelope & Body
 
 export type State = {
@@ -20,11 +23,12 @@ export type State = {
   starts: Record<string, number>
   bounds: Record<string, Bounds>
   plans: Record<string, Plan>
+  notes: Record<string, Record<string, Note>>
 }
 
 // Logs arrive from several devices at once, so the fold has to be the same whatever order they land in.
 export function fold(events: AppEvent[]): State {
-  const state: State = { book: null, pages: {}, starts: {}, bounds: {}, plans: {} }
+  const state: State = { book: null, pages: {}, starts: {}, bounds: {}, plans: {}, notes: {} }
   const midnight = startOfToday()
   for (const event of [...events].sort(order)) {
     if (event.type === 'book-opened') state.book = { id: event.bookId, name: event.name }
@@ -45,6 +49,14 @@ export function fold(events: AppEvent[]): State {
     if (event.type === 'reading-day') {
       const plan = planOf(state, event.bookId)
       state.plans[event.bookId] = { ...plan, days: { ...plan.days, [event.date]: event.planned } }
+    }
+    // Writing a note again is how it is edited, so the last write of an id is the note.
+    if (event.type === 'note') {
+      state.notes[event.bookId] = { ...state.notes[event.bookId], [event.note.id]: event.note }
+    }
+    if (event.type === 'note-removed') {
+      const { [event.noteId]: _removed, ...rest } = state.notes[event.bookId] ?? {}
+      state.notes[event.bookId] = rest
     }
   }
   return state
