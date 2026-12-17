@@ -32,19 +32,8 @@ const MENU_HEIGHT = 100
 const reflows = matchMedia('(pointer: coarse)').matches
 const LABELS: Record<Ending, string> = { chapter: 'chapter ends here', blank: 'space left below' }
 const EMPTY_NOTES: Note[] = []
-const BOX_WIDTH = 320
-const BOX_HEIGHT = 220
 
 type Spot = { x: number; y: number }
-
-// The box is fixed, so it has to be pulled back inside the window when the selection sits at an edge.
-function boxAt(spot: Spot | null): Spot | null {
-  if (!spot) return null
-  return {
-    x: Math.max(8, Math.min(spot.x - BOX_WIDTH / 2, innerWidth - BOX_WIDTH - 8)),
-    y: Math.max(8, Math.min(spot.y + 16, innerHeight - BOX_HEIGHT)),
-  }
-}
 
 export function Reader({
   doc,
@@ -368,7 +357,7 @@ export function Reader({
         <NoteBox
           note={editing.note}
           saved={editing.saved}
-          at={boxAt(editing.at)}
+          at={editing.at}
           onSave={(body) => {
             onSaveNote({ ...editing.note, body })
             close()

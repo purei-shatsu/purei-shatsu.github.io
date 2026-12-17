@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Note } from '../notes/anchor'
 
 type Props = {
@@ -13,7 +13,9 @@ type Props = {
 export function NoteBox({ note, saved, at, onSave, onDelete, onClose }: Props) {
   const [body, setBody] = useState(note.body)
   const [lift, setLift] = useState(0)
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
   const field = useRef<HTMLTextAreaElement>(null)
+  const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     field.current?.focus()
@@ -21,6 +23,17 @@ export function NoteBox({ note, saved, at, onSave, onDelete, onClose }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
+
+  // How tall the box is depends on how far the quote wraps, so it can only be pulled back
+  // inside the window once it has been laid out.
+  useLayoutEffect(() => {
+    if (!at) return
+    const el = box.current!
+    setPlace({
+      left: Math.max(8, Math.min(at.x - el.offsetWidth / 2, innerWidth - el.offsetWidth - 8)),
+      top: Math.max(8, Math.min(at.y + 16, innerHeight - el.offsetHeight - 8)),
+    })
+  }, [at, note.text])
 
   // The address bar and the keyboard both sit below the layout viewport the sheet is fixed to,
   // and either one would take its buttons off the screen with it.
@@ -38,7 +51,11 @@ export function NoteBox({ note, saved, at, onSave, onDelete, onClose }: Props) {
   }, [at])
 
   return (
-    <div className={at ? 'note-box' : 'note-box is-sheet'} style={at ? { left: at.x, top: at.y } : { bottom: lift }}>
+    <div
+      ref={box}
+      className={at ? 'note-box' : 'note-box is-sheet'}
+      style={at ? { ...place, visibility: place ? 'visible' : 'hidden' } : { bottom: lift }}
+    >
       <q className="note-quote">{note.text}</q>
       <textarea
         ref={field}
