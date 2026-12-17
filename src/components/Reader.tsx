@@ -100,11 +100,13 @@ export function Reader({
     })
   }, [])
 
+  // The note being written is drawn like any other, so the words are marked before it is saved.
   const onPage = useMemo(() => {
+    const shown = editing ? [...notes.filter((note) => note.id !== editing.note.id), editing.note] : notes
     const grouped = new Map<number, Note[]>()
-    for (const note of notes) grouped.set(note.page, [...(grouped.get(note.page) ?? []), note])
+    for (const note of shown) grouped.set(note.page, [...(grouped.get(note.page) ?? []), note])
     return grouped
-  }, [notes])
+  }, [notes, editing])
 
   const select = useCallback((anchor: Anchor, at?: Spot) => {
     const note = { ...anchor, id: noteId(), body: '' }
