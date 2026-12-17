@@ -4,8 +4,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --base=/BookReader/",
     "preview": "vite preview --host",
-    "sim": "node tools/simulator.js"
+    "sim": "node tools/simulator.js",
+    "check": "node tools/dump.js"
   },
   "keywords": [],
   "author": "",

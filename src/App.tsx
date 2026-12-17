@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadPdf } from './pdf/loadPdf'
 import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
-import { fold, type Bounds, type Edge } from './storage/events'
+import { fold, type Body, type Bounds, type Edge, type State } from './storage/events'
+import { useSync } from './sync/useSync'
 import type { Note } from './notes/anchor'
 import { EMPTY, figures, type Plan } from './plan/plan'
 import { chapterStarts, findStop } from './plan/stops'
@@ -37,11 +38,13 @@ export function App() {
   const started = useRef<Record<string, number>>({})
   const plans = useRef<Record<string, Plan>>({})
   const noted = useRef<Record<string, Record<string, Note>>>({})
+  const count = useRef(1)
 
   const show = useCallback((opened: Book) => {
     const at = positions.current[opened.id] ?? 1
     const saved = marked.current[opened.id]
     bookId.current = opened.id
+    count.current = opened.doc.numPages
     setBounds({ first: saved?.first ?? 1, last: saved?.last ?? opened.doc.numPages })
     setPlan(plans.current[opened.id] ?? EMPTY)
     setPlanning(false)
@@ -56,6 +59,41 @@ export function App() {
     setBook(opened)
   }, [])
 
+  const take = useCallback((state: State) => {
+    positions.current = state.pages
+    started.current = state.starts
+    marked.current = state.bounds
+    plans.current = state.plans
+    noted.current = state.notes
+  }, [])
+
+  // A log pulled from the other device lands under him while he reads, so it refreshes what can
+  // change without moving him: the page he is on is only taken from the log when a book opens.
+  const absorb = useCallback(async () => {
+    const state = fold(await readLog())
+    take(state)
+    const id = bookId.current
+    if (!id) {
+      const stored = state.book && (await getBook(state.book.id))
+      if (stored) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
+      return
+    }
+    const saved = marked.current[id]
+    setBounds({ first: saved?.first ?? 1, last: saved?.last ?? count.current })
+    setPlan(plans.current[id] ?? EMPTY)
+    setNotes(Object.values(noted.current[id] ?? {}))
+  }, [show, take])
+
+  const { linked, failed, nudge, retry, link } = useSync(absorb)
+
+  const record = useCallback(
+    (body: Body) => {
+      append(body)
+      nudge()
+    },
+    [nudge]
+  )
+
   const openFile = useCallback(
     async (file: File) => {
       setOpening(true)
@@ -65,7 +103,7 @@ export function App() {
         const bytes = await file.arrayBuffer()
         await putBook({ id, name: file.name, bytes })
         await keepOnly(id)
-        await append({ type: 'book-opened', bookId: id, name: file.name })
+        record({ type: 'book-opened', bookId: id, name: file.name })
         show({ id, name: file.name, doc: await loadPdf(bytes) })
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -73,7 +111,7 @@ export function App() {
         setOpening(false)
       }
     },
-    [show]
+    [record, show]
   )
 
   // A book that no longer opens must not take the picker down with it: without this the
@@ -83,11 +121,7 @@ export function App() {
     ;(async () => {
       try {
         const state = fold(await readLog())
-        positions.current = state.pages
-        started.current = state.starts
-        marked.current = state.bounds
-        plans.current = state.plans
-        noted.current = state.notes
+        take(state)
         const stored = state.book && (await getBook(state.book.id))
         if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
       } catch (err) {
@@ -99,28 +133,28 @@ export function App() {
     return () => {
       cancelled = true
     }
-  }, [show])
+  }, [show, take])
 
   const onPageChange = useCallback((reached: number) => {
     setPage(reached)
     if (restoring.current || !bookId.current || reached === written.current) return
     written.current = reached
     positions.current[bookId.current] = reached
-    append({ type: 'position', bookId: bookId.current, page: reached })
+    record({ type: 'position', bookId: bookId.current, page: reached })
   }, [])
 
   const mark = useCallback((edge: Edge, at: number) => {
     const id = bookId.current!
     marked.current[id] = { ...marked.current[id], [edge]: at }
     setBounds((currently) => ({ ...currently, [edge]: at }))
-    append({ type: 'bound', bookId: id, edge, page: at })
+    record({ type: 'bound', bookId: id, edge, page: at })
   }, [])
 
   const setMeeting = useCallback((date: string) => {
     const id = bookId.current!
     plans.current[id] = { ...(plans.current[id] ?? EMPTY), meeting: date }
     setPlan(plans.current[id])
-    append({ type: 'meeting', bookId: id, date })
+    record({ type: 'meeting', bookId: id, date })
   }, [])
 
   const toggleDay = useCallback((date: string, planned: boolean) => {
@@ -128,14 +162,14 @@ export function App() {
     const current = plans.current[id] ?? EMPTY
     plans.current[id] = { ...current, days: { ...current.days, [date]: planned } }
     setPlan(plans.current[id])
-    append({ type: 'reading-day', bookId: id, date, planned })
+    record({ type: 'reading-day', bookId: id, date, planned })
   }, [])
 
   const saveNote = useCallback((note: Note) => {
     const id = bookId.current!
     noted.current[id] = { ...noted.current[id], [note.id]: note }
     setNotes(Object.values(noted.current[id]))
-    append({ type: 'note', bookId: id, note })
+    record({ type: 'note', bookId: id, note })
   }, [])
 
   const deleteNote = useCallback((noteId: string) => {
@@ -143,7 +177,7 @@ export function App() {
     const { [noteId]: _removed, ...rest } = noted.current[id] ?? {}
     noted.current[id] = rest
     setNotes(Object.values(rest))
-    append({ type: 'note-removed', bookId: id, noteId })
+    record({ type: 'note-removed', bookId: id, noteId })
   }, [])
 
   // The stop is where the day's average lands once it is pulled onto the nearest chapter end,
@@ -199,6 +233,10 @@ export function App() {
         onFile={openFile}
         onPlan={book ? () => setPlanning(true) : undefined}
         onNotes={book ? () => setListing(true) : undefined}
+        linked={linked}
+        failed={failed}
+        onConnect={link}
+        onRetry={retry}
       />
       {booting ? null : book ? (
         <Reader

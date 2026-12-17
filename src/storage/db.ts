@@ -83,3 +83,14 @@ export async function keepOnly(id: string) {
     if (key !== id) store.delete(key)
   }
 }
+
+// Events are keyed by device and seq, so folding the same remote log twice writes the same rows.
+export async function putEvents(events: AppEvent[]) {
+  const transaction = (await db()).transaction('events', 'readwrite')
+  const store = transaction.objectStore('events')
+  for (const event of events) store.put(event)
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
+  })
+}

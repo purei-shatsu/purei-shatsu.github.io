@@ -10,9 +10,13 @@ type Props = {
   onFile: (file: File) => void
   onPlan?: () => void
   onNotes?: () => void
+  linked: boolean
+  failed: string | null
+  onConnect: () => void
+  onRetry: () => void
 }
 
-export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan, onNotes }: Props) {
+export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan, onNotes, linked, failed, onConnect, onRetry }: Props) {
   const [typing, setTyping] = useState(false)
   const [value, setValue] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -44,6 +48,17 @@ export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan, o
         <PickPdf className="topbar-swap" onFile={onFile}>
           Open another
         </PickPdf>
+      )}
+      {!linked && (
+        <button className="topbar-swap" onClick={onConnect}>
+          Drive
+        </button>
+      )}
+      {/* A sync that works says nothing: the only state worth his attention is the one that stopped. */}
+      {failed && (
+        <button className="topbar-warn" onClick={linked ? onRetry : onConnect} title={failed}>
+          Sync failed
+        </button>
       )}
       {stop !== null && (
         <span className={page > stop ? 'topbar-stop is-past' : 'topbar-stop'} title="Where today's reading ends">
