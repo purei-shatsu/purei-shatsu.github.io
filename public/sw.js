@@ -1,4 +1,4 @@
-const CACHE = 'book-reader-shell-v2'
+const CACHE = 'book-reader-shell-v3'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg']
 
 // The hashed bundle names are only known to the build, so they are read back off index.html
@@ -31,6 +31,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request).catch(() => caches.match('/index.html')))
     return
   }
+
+  // Only the build's own files are cached. The dev server answers on the same origin with
+  // modules whose URLs are reused as they change, and a cached copy of one freezes the app.
+  const path = new URL(request.url).pathname
+  if (!path.startsWith('/assets/') && !SHELL.includes(path)) return
 
   // The build's filenames carry their hash, so a cached one is never the wrong version.
   event.respondWith(
