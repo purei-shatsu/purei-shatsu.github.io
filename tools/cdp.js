@@ -36,9 +36,6 @@ export function connect(url) {
       const events = new Map()
       let next = 1
       let buffer = Buffer.alloc(0)
-      let closed = null
-
-      socket.on('close', () => closed?.())
 
       socket.on('data', (chunk) => {
         buffer = Buffer.concat([buffer, chunk])
@@ -113,9 +110,6 @@ export function connect(url) {
             events.get(method).push(ok)
           })
         },
-        onClose(callback) {
-          closed = callback
-        },
         close() {
           socket.end()
         },
@@ -131,6 +125,7 @@ export async function launch(profile, extra) {
   fs.mkdirSync(profile, { recursive: true })
   const portFile = path.join(profile, 'DevToolsActivePort')
   if (fs.existsSync(portFile)) fs.unlinkSync(portFile)
+  clearCrashMark(profile)
 
   const chrome = spawn(CHROME, [
     '--no-first-run',
@@ -150,4 +145,16 @@ export async function launch(profile, extra) {
     }
   }
   throw new Error('Chrome never opened a debugging port')
+}
+
+// Chrome marks a profile as crashed whenever it is killed rather than closed - the console
+// window going away under it is enough - and opens on "Restore pages?" the next time. There
+// is nothing of the user's to restore in a profile of ours, so the mark is cleared instead.
+function clearCrashMark(profile) {
+  const prefs = path.join(profile, 'Default', 'Preferences')
+  if (!fs.existsSync(prefs)) return
+  const settings = JSON.parse(fs.readFileSync(prefs, 'utf8'))
+  if (settings.profile?.exit_type === 'Normal') return
+  settings.profile.exit_type = 'Normal'
+  fs.writeFileSync(prefs, JSON.stringify(settings))
 }

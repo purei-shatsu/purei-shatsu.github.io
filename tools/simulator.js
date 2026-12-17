@@ -89,12 +89,10 @@ async function main() {
   console.log('')
   console.log('Close the window to stop.')
 
-  // The overrides live on this connection, so the process has to outlive the window
-  // rather than the other way round.
-  cdp.onClose(() => {
-    if (vite) vite.kill()
-    process.exit(0)
-  })
+  // The overrides live on this connection, so the process has to outlive the window rather
+  // than the other way round - and it waits for Chrome itself to be gone, not just for the
+  // connection to drop: exiting first takes the console down on a Chrome still writing its
+  // profile, which it then reads back as a crash.
   chrome.on('exit', () => {
     if (vite) vite.kill()
     process.exit(0)
