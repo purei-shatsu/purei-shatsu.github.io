@@ -283,7 +283,7 @@ body {
   background: #33333b;
 }
 
-.plan {
+.screen {
   position: fixed;
   inset: 0;
   display: flex;
@@ -296,7 +296,7 @@ body {
   background: #e9e9ec;
 }
 
-.plan-top {
+.screen-top {
   position: sticky;
   width: 100%;
   max-width: 520px;
@@ -309,19 +309,19 @@ body {
   background: #e9e9ec;
 }
 
-.plan-head {
+.screen-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
-.plan-title {
+.screen-title {
   margin: 0;
   font-size: 18px;
 }
 
-.plan-close {
+.screen-close {
   padding: 6px 10px;
   border: none;
   border-radius: 8px;
@@ -584,4 +584,57 @@ mark.note-mark {
 .note-save:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.notes-search {
+  padding: 8px 10px;
+  border: 1px solid #c8c8d0;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.notes-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-page {
+  color: #71717c;
+  font-size: 12px;
+}
+
+.notes-quote {
+  border-left: 3px solid rgba(255, 199, 44, 0.9);
+  padding-left: 8px;
+  color: #45454c;
+  font-size: 14px;
+  font-style: italic;
+}
+
+.notes-body {
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.notes-empty {
+  color: #71717c;
+  font-size: 14px;
 }

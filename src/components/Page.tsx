@@ -132,6 +132,7 @@ export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, on
         <div
           key={index}
           className="note-mark"
+          data-note={mark.id}
           style={{ left: mark.left, top: mark.top, width: mark.width, height: mark.height }}
         />
       ))}

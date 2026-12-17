@@ -8,6 +8,7 @@ import { EMPTY, figures, type Plan } from './plan/plan'
 import { chapterStarts, findStop } from './plan/stops'
 import { PlanScreen } from './components/PlanScreen'
 import { Opener } from './components/Opener'
+import { NotesScreen } from './components/NotesScreen'
 import { Reader } from './components/Reader'
 import { TopBar } from './components/TopBar'
 
@@ -25,7 +26,8 @@ export function App() {
   const [dayStart, setDayStart] = useState(1)
   const [stop, setStop] = useState<number | null>(null)
   const [notes, setNotes] = useState<Note[]>([])
-  const jump = useRef<((page: number) => void) | null>(null)
+  const [listing, setListing] = useState(false)
+  const jump = useRef<((page: number, noteId?: string) => void) | null>(null)
   const bookId = useRef<string | null>(null)
   const restoring = useRef(false)
   const target = useRef(1)
@@ -43,6 +45,7 @@ export function App() {
     setBounds({ first: saved?.first ?? 1, last: saved?.last ?? opened.doc.numPages })
     setPlan(plans.current[opened.id] ?? EMPTY)
     setPlanning(false)
+    setListing(false)
     setDayStart(started.current[opened.id] ?? at)
     setStop(null)
     setNotes(Object.values(noted.current[opened.id] ?? {}))
@@ -195,6 +198,7 @@ export function App() {
         onJump={(wanted) => jump.current?.(wanted)}
         onFile={openFile}
         onPlan={book ? () => setPlanning(true) : undefined}
+        onNotes={book ? () => setListing(true) : undefined}
       />
       {booting ? null : book ? (
         <Reader
@@ -213,6 +217,16 @@ export function App() {
         <Opener onFile={openFile} opening={opening} error={error} />
       )}
       {/* The reader stays mounted under the plan, so coming back lands on the same line of the page. */}
+      {book && listing && (
+        <NotesScreen
+          notes={notes}
+          onOpen={(note) => {
+            setListing(false)
+            jump.current?.(note.page, note.id)
+          }}
+          onClose={() => setListing(false)}
+        />
+      )}
       {book && planning && (
         <PlanScreen
           plan={plan}

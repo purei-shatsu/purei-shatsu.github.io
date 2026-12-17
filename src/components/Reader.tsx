@@ -14,7 +14,7 @@ import type { Edge } from '../storage/events'
 type Props = {
   doc: PDFDocumentProxy
   onPageChange: (page: number) => void
-  jump: RefObject<((page: number) => void) | null>
+  jump: RefObject<((page: number, noteId?: string) => void) | null>
   first: number
   last: number
   onMark: (edge: Edge, page: number) => void
@@ -64,6 +64,7 @@ export function Reader({
   const asked = useRef(new Set<number>())
   const [ready, setReady] = useState<Set<number>>(new Set())
   const pending = useRef<number | null>(null)
+  const reveal = useRef<string | null>(null)
   const settle = useRef(0)
   const [textSize, setTextSize] = useState(storedTextSize)
   const size = useRef(textSize)
@@ -133,14 +134,23 @@ export function Reader({
     const element = target === null ? null : pages.current.get(target)
     if (!root || !element) return
     root.scrollTop = element.offsetTop
+    // The marks only exist once the page has been laid out, so the note is looked for on every
+    // alignment and the page top is where the jump rests until it turns up.
+    const mark = reveal.current && element.querySelector<HTMLElement>(`[data-note="${reveal.current}"]`)
+    if (!mark) return
+    root.scrollTop += mark.getBoundingClientRect().top - root.getBoundingClientRect().top - root.clientHeight / 3
+    reveal.current = null
+    pending.current = null
   }, [])
 
-  jump.current = (pageNumber: number) => {
+  jump.current = (pageNumber: number, noteId?: string) => {
     pending.current = pageNumber
+    reveal.current = noteId ?? null
     align()
     clearTimeout(settle.current)
     settle.current = window.setTimeout(() => {
       pending.current = null
+      reveal.current = null
     }, 2500)
   }
 
@@ -152,6 +162,7 @@ export function Reader({
     const root = scroller.current!
     const release = () => {
       pending.current = null
+      reveal.current = null
     }
     root.addEventListener('touchstart', release, { passive: true })
     root.addEventListener('wheel', release, { passive: true })

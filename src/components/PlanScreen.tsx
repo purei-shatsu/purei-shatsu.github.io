@@ -30,11 +30,11 @@ export function PlanScreen({ plan, page, first, last, onMeeting, onToggle, onClo
   const { pagesLeft, daysLeft, perSession } = figures(plan, page, first, last)
 
   return (
-    <div className="plan">
-      <div className="plan-top">
-        <div className="plan-head">
-          <h2 className="plan-title">Reading plan</h2>
-          <button className="plan-close" onClick={onClose}>
+    <div className="screen">
+      <div className="screen-top">
+        <div className="screen-head">
+          <h2 className="screen-title">Reading plan</h2>
+          <button className="screen-close" onClick={onClose}>
             Back to the book
           </button>
         </div>

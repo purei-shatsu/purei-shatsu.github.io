@@ -9,9 +9,10 @@ type Props = {
   onJump: (page: number) => void
   onFile: (file: File) => void
   onPlan?: () => void
+  onNotes?: () => void
 }
 
-export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan }: Props) {
+export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan, onNotes }: Props) {
   const [typing, setTyping] = useState(false)
   const [value, setValue] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -32,6 +33,11 @@ export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan }:
       {onPlan && (
         <button className="topbar-swap" onClick={onPlan}>
           Plan
+        </button>
+      )}
+      {onNotes && (
+        <button className="topbar-swap" onClick={onNotes}>
+          Notes
         </button>
       )}
       {pageCount > 0 && (
