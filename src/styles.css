@@ -551,12 +551,6 @@ mark.note-mark {
   resize: none;
 }
 
-.note-box.is-sheet .note-actions {
-  /* Whatever eats the bottom of the screen - the keyboard, the address bar, a window shorter
-     than the viewport it lays out - takes the foot of the sheet with it, so Save sits at its head. */
-  order: -1;
-}
-
 .note-actions {
   display: flex;
   justify-content: flex-end;
