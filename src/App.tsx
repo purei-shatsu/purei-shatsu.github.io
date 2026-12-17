@@ -73,18 +73,25 @@ export function App() {
     [show]
   )
 
+  // A book that no longer opens must not take the picker down with it: without this the
+  // screen stays blank for good, with no way to choose another.
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const state = fold(await readLog())
-      positions.current = state.pages
-      started.current = state.starts
-      marked.current = state.bounds
-      plans.current = state.plans
-      noted.current = state.notes
-      const stored = state.book && (await getBook(state.book.id))
-      if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
-      if (!cancelled) setBooting(false)
+      try {
+        const state = fold(await readLog())
+        positions.current = state.pages
+        started.current = state.starts
+        marked.current = state.bounds
+        plans.current = state.plans
+        noted.current = state.notes
+        const stored = state.book && (await getBook(state.book.id))
+        if (stored && !cancelled) show({ id: stored.id, name: stored.name, doc: await loadPdf(stored.bytes) })
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        if (!cancelled) setBooting(false)
+      }
     })()
     return () => {
       cancelled = true
