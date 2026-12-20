@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
 import { findRange, makeAnchor, type Anchor, type Note, type Span } from '../notes/anchor'
+import { useDevicePixelRatio } from '../input/useDevicePixelRatio'
 
 type Props = {
   doc: PDFDocumentProxy
@@ -21,6 +22,7 @@ export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, on
   const layer = useRef<HTMLDivElement>(null)
   const spans = useRef<Spans | null>(null)
   const [laid, setLaid] = useState(0)
+  const ratio = useDevicePixelRatio()
   const [marks, setMarks] = useState<Mark[]>([])
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, on
       if (cancelled) return
       const unscaled = page.getViewport({ scale: 1 })
       const scale = width / unscaled.width
-      const viewport = page.getViewport({ scale: scale * devicePixelRatio })
+      const viewport = page.getViewport({ scale: scale * ratio })
       const element = canvas.current!
       element.width = Math.floor(viewport.width)
       element.height = Math.floor(viewport.height)
@@ -66,7 +68,7 @@ export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, on
       task?.cancel()
       text?.cancel()
     }
-  }, [doc, pageNumber, width, onReady, onSelect])
+  }, [doc, pageNumber, width, ratio, onReady, onSelect])
 
   useEffect(() => {
     const found = spans.current
