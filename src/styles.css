@@ -498,6 +498,17 @@ body {
   display: contents;
 }
 
+/* The spans sit transparent over the canvas; a selection must not paint their glyphs on top of it. */
+.text-layer ::selection {
+  background: rgba(0 0 255 / 0.25);
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+
+.text-layer br::selection {
+  background: transparent;
+}
+
 mark.note-mark {
   background: rgba(255, 199, 44, 0.45);
   color: inherit;
