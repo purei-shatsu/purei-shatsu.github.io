@@ -12,6 +12,7 @@ import {
 type Props = {
   plan: Plan
   page: number
+  dayStart: number
   first: number
   last: number
   onMeeting: (date: string) => void
@@ -25,9 +26,11 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-export function PlanScreen({ plan, page, first, last, onMeeting, onToggle, onClose }: Props) {
+export function PlanScreen({ plan, page, dayStart, first, last, onMeeting, onToggle, onClose }: Props) {
   const today = todayIso()
-  const { pagesLeft, daysLeft, perSession } = figures(plan, page, first, last)
+  const { pagesLeft, daysLeft } = figures(plan, page, first, last)
+  // The day's quota is settled where the day began, so reading does not shrink it as it goes.
+  const { perSession } = figures(plan, dayStart, first, last)
 
   return (
     <div className="screen">

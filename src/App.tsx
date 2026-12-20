@@ -5,7 +5,7 @@ import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storag
 import { fold, type Body, type Bounds, type Edge, type State } from './storage/events'
 import { useSync } from './sync/useSync'
 import type { Note } from './notes/anchor'
-import { EMPTY, figures, type Plan } from './plan/plan'
+import { EMPTY, figures, todayIso, type Plan } from './plan/plan'
 import { chapterStarts, findStop } from './plan/stops'
 import { PlanScreen } from './components/PlanScreen'
 import { Opener } from './components/Opener'
@@ -36,6 +36,7 @@ export function App() {
   const positions = useRef<Record<string, number>>({})
   const marked = useRef<Record<string, Bounds>>({})
   const started = useRef<Record<string, number>>({})
+  const nights = useRef<Record<string, number>>({})
   const plans = useRef<Record<string, Plan>>({})
   const noted = useRef<Record<string, Record<string, Note>>>({})
   const count = useRef(1)
@@ -43,13 +44,17 @@ export function App() {
   const show = useCallback((opened: Book) => {
     const at = positions.current[opened.id] ?? 1
     const saved = marked.current[opened.id]
+    const first = saved?.first ?? 1
+    const last = saved?.last ?? opened.doc.numPages
+    const night = nights.current[opened.id]
     bookId.current = opened.id
     count.current = opened.doc.numPages
-    setBounds({ first: saved?.first ?? 1, last: saved?.last ?? opened.doc.numPages })
+    setBounds({ first, last })
     setPlan(plans.current[opened.id] ?? EMPTY)
     setPlanning(false)
     setListing(false)
-    setDayStart(started.current[opened.id] ?? at)
+    // A day with no start of its own gets one off the page yesterday ended on, the next one along.
+    setDayStart(started.current[opened.id] ?? clamp(night === undefined ? at : night + 1, first, last))
     setStop(null)
     setNotes(Object.values(noted.current[opened.id] ?? {}))
     restoring.current = at > 1
@@ -62,6 +67,7 @@ export function App() {
   const take = useCallback((state: State) => {
     positions.current = state.pages
     started.current = state.starts
+    nights.current = state.nights
     marked.current = state.bounds
     plans.current = state.plans
     noted.current = state.notes
@@ -143,6 +149,14 @@ export function App() {
     record({ type: 'position', bookId: bookId.current, page: reached })
   }, [])
 
+  const setStart = useCallback((at: number) => {
+    const id = bookId.current!
+    const page = clamp(at, bounds.first, bounds.last)
+    started.current[id] = page
+    setDayStart(page)
+    record({ type: 'session-start', bookId: id, date: todayIso(), page })
+  }, [bounds, record])
+
   const mark = useCallback((edge: Edge, at: number) => {
     const id = bookId.current!
     marked.current[id] = { ...marked.current[id], [edge]: at }
@@ -179,6 +193,15 @@ export function App() {
     setNotes(Object.values(rest))
     record({ type: 'note-removed', bookId: id, noteId })
   }, [])
+
+  // The seeded start is written down like any other, so every screen reads it instead of
+  // working it out again and the next device over agrees with this one.
+  useEffect(() => {
+    const id = book?.id
+    if (!id || started.current[id] !== undefined) return
+    started.current[id] = dayStart
+    record({ type: 'session-start', bookId: id, date: todayIso(), page: dayStart })
+  }, [book, dayStart, record])
 
   // The stop is where the day's average lands once it is pulled onto the nearest chapter end,
   // so it moves with the plan and with where yesterday left off, not with the page on screen.
@@ -229,6 +252,8 @@ export function App() {
         page={page}
         pageCount={book?.doc.numPages ?? 0}
         stop={stop}
+        start={dayStart}
+        onStart={setStart}
         onJump={(wanted) => jump.current?.(wanted)}
         onFile={openFile}
         onPlan={book ? () => setPlanning(true) : undefined}
@@ -269,6 +294,7 @@ export function App() {
         <PlanScreen
           plan={plan}
           page={page}
+          dayStart={dayStart}
           first={bounds.first}
           last={bounds.last}
           onMeeting={setMeeting}
@@ -278,4 +304,8 @@ export function App() {
       )}
     </div>
   )
+}
+
+function clamp(page: number, first: number, last: number) {
+  return Math.min(Math.max(page, first), last)
 }

@@ -54,6 +54,10 @@ body {
   opacity: 0.25;
 }
 
+.topbar-start {
+  font-variant-numeric: tabular-nums;
+}
+
 .topbar-jump,
 .topbar-warn,
 .topbar-swap {

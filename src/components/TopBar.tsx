@@ -6,6 +6,8 @@ type Props = {
   page: number
   pageCount: number
   stop: number | null
+  start: number
+  onStart: (page: number) => void
   onJump: (page: number) => void
   onFile: (file: File) => void
   onPlan?: () => void
@@ -16,19 +18,32 @@ type Props = {
   onRetry: () => void
 }
 
-export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan, onNotes, linked, failed, onConnect, onRetry }: Props) {
+export function TopBar({ title, page, pageCount, stop, start, onStart, onJump, onFile, onPlan, onNotes, linked, failed, onConnect, onRetry }: Props) {
   const [typing, setTyping] = useState(false)
   const [value, setValue] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [startValue, setStartValue] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const startInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (typing) input.current?.select()
   }, [typing])
 
+  useEffect(() => {
+    if (editing) startInput.current?.select()
+  }, [editing])
+
   const submit = () => {
     const wanted = Number(value)
     setTyping(false)
     if (wanted >= 1 && wanted <= pageCount) onJump(Math.floor(wanted))
+  }
+
+  const submitStart = () => {
+    const wanted = Number(startValue)
+    setEditing(false)
+    if (wanted >= 1 && wanted <= pageCount) onStart(Math.floor(wanted))
   }
 
   return (
@@ -61,8 +76,33 @@ export function TopBar({ title, page, pageCount, stop, onJump, onFile, onPlan, o
         </button>
       )}
       {stop !== null && (
-        <span className={page > stop ? 'topbar-stop is-past' : 'topbar-stop'} title="Where today's reading ends">
-          {'→ ' + stop}
+        <span className={page > stop ? 'topbar-stop is-past' : 'topbar-stop'} title="Where today's reading runs from and ends">
+          {editing ? (
+            <input
+              ref={startInput}
+              className="topbar-input topbar-start"
+              type="number"
+              inputMode="numeric"
+              value={startValue}
+              onChange={(event) => setStartValue(event.target.value)}
+              onBlur={submitStart}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') submitStart()
+                if (event.key === 'Escape') setEditing(false)
+              }}
+            />
+          ) : (
+            <button
+              className="topbar-start topbar-jump"
+              onClick={() => {
+                setStartValue(String(start))
+                setEditing(true)
+              }}
+            >
+              {start}
+            </button>
+          )}
+          {' → ' + stop}
         </span>
       )}
       {pageCount > 0 &&

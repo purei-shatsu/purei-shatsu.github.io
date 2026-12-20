@@ -2,6 +2,7 @@
 // ones, so this is the "a note on each device, both offline" case without a Drive account.
 import { putEvents, readLog } from '../src/storage/db'
 import { fold, type AppEvent } from '../src/storage/events'
+import { shiftDays, todayIso } from '../src/plan/plan'
 import type { Note } from '../src/notes/anchor'
 
 const out = document.getElementById('out')!
@@ -53,6 +54,20 @@ try {
   check('the same note edited on both keeps the later one', notes['shared']?.text, 'phone wrote this later')
   check('position is the latest write', state.pages[bookId], 55)
   check('the book is the one that was opened', state.book, { id: bookId, name: 'book.pdf' })
+
+  // The day's first page is a stored value: last night only seeds it, and a correction replaces it.
+  const day = todayIso()
+  const started = fold([
+    ...pc,
+    ...log('pc', Date.now(), [
+      { type: 'session-start', bookId, date: shiftDays(day, -1), page: 11 },
+      { type: 'session-start', bookId, date: day, page: 20 },
+      { type: 'session-start', bookId, date: day, page: 25 },
+    ]),
+  ])
+  check('the start is the one written for today', started.starts[bookId], 25)
+  check('last night is only what seeds it', started.nights[bookId], 40)
+  check('a day without a start of its own has none', fold(pc).starts[bookId], undefined)
 
   // Order of arrival must not change the result: the phone pulling first has to agree with the PC.
   check('the fold is order independent', fold([...phone, ...pc]), fold([...pc, ...phone]))
