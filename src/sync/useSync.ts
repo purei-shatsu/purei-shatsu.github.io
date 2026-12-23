@@ -20,6 +20,7 @@ export function useSync(onRemote: () => void) {
       if (await sync()) remote.current()
       setFailed(null)
     } catch (err) {
+      console.error('Drive sync', err)
       setFailed(err instanceof Error ? err.message : String(err))
     } finally {
       running.current = false
@@ -54,6 +55,7 @@ export function useSync(onRemote: () => void) {
       setFailed(null)
       run()
     } catch (err) {
+      console.error('Drive sync', err)
       setFailed(err instanceof Error ? err.message : String(err))
     }
   }, [run])

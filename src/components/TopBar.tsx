@@ -72,7 +72,7 @@ export function TopBar({ title, page, pageCount, stop, start, onStart, onJump, o
       {/* A sync that works says nothing: the only state worth his attention is the one that stopped. */}
       {failed && (
         <button className="topbar-warn" onClick={linked ? onRetry : onConnect} title={failed}>
-          Sync failed
+          Sync failed: {failed}
         </button>
       )}
       {stop !== null && (

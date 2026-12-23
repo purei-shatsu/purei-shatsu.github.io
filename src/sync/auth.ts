@@ -56,7 +56,7 @@ function script() {
 
 async function ready() {
   if (client) return client
-  if (!clientId) throw new Error('No VITE_GOOGLE_CLIENT_ID in this build')
+  if (!clientId) throw new Error('no VITE_GOOGLE_CLIENT_ID in this build, see SYNC.md')
   await script()
   client = window.google!.accounts.oauth2.initTokenClient({
     client_id: clientId,

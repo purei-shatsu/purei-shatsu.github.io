@@ -78,6 +78,9 @@ body {
 
 .topbar-warn {
   background: #8c2f2f;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-input {

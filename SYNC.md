@@ -9,6 +9,8 @@ Each device appends to its own log file in a `Book Reader` folder in Drive: `log
 3. Under **Credentials**, create an **OAuth client ID** of type **Web application**. Authorized JavaScript origins: `http://localhost:5173` and `https://<your-github-user>.github.io`. No redirect URIs are needed.
 4. Copy the client id into `.env.local` as `VITE_GOOGLE_CLIENT_ID=...` for the local run, and into the repository's **Settings → Secrets and variables → Actions → Variables** under the same name for the published build.
 
+Nothing works before that client id exists: the **Drive** button goes straight to `Sync failed: no VITE_GOOGLE_CLIENT_ID in this build`, because the build is what carries it. Vite reads `.env.local` at startup, so restart `npm run dev` after writing the file, and keep the dev server on port 5173 exactly, since that is the origin Google was given.
+
 ## Publishing for the phone
 
 Google rejects `http://192.168.x.x` as a sign-in origin, so the phone cannot sign in against the dev server on the PC; it loads the published build instead, which is also what lets it work with the PC off. Create the GitHub repo named `BookReader` (any other name means changing `--base` in the `build:pages` script), set **Settings → Pages → Source** to **GitHub Actions**, and push: the workflow builds and publishes `https://<your-github-user>.github.io/BookReader/`. Open that on the phone and add it to the home screen.
