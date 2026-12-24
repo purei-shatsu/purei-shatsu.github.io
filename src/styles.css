@@ -30,6 +30,10 @@ body {
   font-size: 14px;
 }
 
+.topbar-actions {
+  display: contents;
+}
+
 .topbar-title {
   flex: 1;
   min-width: 0;
@@ -661,4 +665,48 @@ mark.note-mark {
 .notes-empty {
   color: #71717c;
   font-size: 14px;
+}
+
+/* Touch-sized buttons no longer fit beside the title on a phone, so the actions take a row of
+   their own; in landscape the width is back and one row is worth more than the height it costs. */
+@media (pointer: coarse) {
+  .topbar {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .topbar-actions {
+    order: 1;
+    flex-basis: 100%;
+    display: flex;
+    gap: 10px;
+  }
+
+  .topbar-swap,
+  .topbar-jump,
+  .topbar-warn {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+
+  .topbar-input {
+    min-height: 40px;
+    padding: 8px;
+  }
+
+  .topbar-warn {
+    max-width: 100%;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .topbar-actions {
+    order: 0;
+    flex-basis: auto;
+  }
+
+  /* Reflowed text would otherwise run the whole width of the phone held sideways. */
+  .pages {
+    width: min(100%, 620px);
+  }
 }

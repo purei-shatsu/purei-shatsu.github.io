@@ -49,26 +49,28 @@ export function TopBar({ title, page, pageCount, stop, start, onStart, onJump, o
   return (
     <header className="topbar">
       <span className="topbar-title">{title}</span>
-      {onPlan && (
-        <button className="topbar-swap" onClick={onPlan}>
-          Plan
-        </button>
-      )}
-      {onNotes && (
-        <button className="topbar-swap" onClick={onNotes}>
-          Notes
-        </button>
-      )}
-      {pageCount > 0 && (
-        <PickPdf className="topbar-swap" onFile={onFile}>
-          Open another
-        </PickPdf>
-      )}
-      {!linked && (
-        <button className="topbar-swap" onClick={onConnect}>
-          Drive
-        </button>
-      )}
+      <div className="topbar-actions">
+        {onPlan && (
+          <button className="topbar-swap" onClick={onPlan}>
+            Plan
+          </button>
+        )}
+        {onNotes && (
+          <button className="topbar-swap" onClick={onNotes}>
+            Notes
+          </button>
+        )}
+        {pageCount > 0 && (
+          <PickPdf className="topbar-swap" onFile={onFile}>
+            Open another
+          </PickPdf>
+        )}
+        {!linked && (
+          <button className="topbar-swap" onClick={onConnect}>
+            Drive
+          </button>
+        )}
+      </div>
       {/* A sync that works says nothing: the only state worth his attention is the one that stopped. */}
       {failed && (
         <button className="topbar-warn" onClick={linked ? onRetry : onConnect} title={failed}>

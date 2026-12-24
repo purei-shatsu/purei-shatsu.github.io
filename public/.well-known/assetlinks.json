@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.bookreader",
+      "sha256_cert_fingerprints": [
+        "62:D8:81:14:00:31:6F:93:C6:A7:6D:A9:8C:09:CC:C0:5C:B0:DE:A3:A6:F0:9D:51:64:EC:C8:E1:75:5B:E5:6F"
+      ]
+    }
+  }
+]

@@ -4,6 +4,8 @@ import { loadPdf } from './pdf/loadPdf'
 import { append, bookIdFor, getBook, keepOnly, putBook, readLog } from './storage/db'
 import { fold, type Body, type Bounds, type Edge, type State } from './storage/events'
 import { useSync } from './sync/useSync'
+import { useBackClose } from './input/useBackClose'
+import { useWakeLock } from './input/useWakeLock'
 import type { Note } from './notes/anchor'
 import { EMPTY, figures, todayIso, type Plan } from './plan/plan'
 import { chapterStarts, findStop } from './plan/stops'
@@ -91,6 +93,12 @@ export function App() {
   }, [show, take])
 
   const { linked, failed, nudge, retry, link } = useSync(absorb)
+
+  const closePlan = useCallback(() => setPlanning(false), [])
+  const closeList = useCallback(() => setListing(false), [])
+  useBackClose(planning, closePlan)
+  useBackClose(listing, closeList)
+  useWakeLock(book !== null && !planning && !listing)
 
   const record = useCallback(
     (body: Body) => {
@@ -287,7 +295,7 @@ export function App() {
             setListing(false)
             jump.current?.(note.page, note.id)
           }}
-          onClose={() => setListing(false)}
+          onClose={closeList}
         />
       )}
       {book && planning && (
@@ -299,7 +307,7 @@ export function App() {
           last={bounds.last}
           onMeeting={setMeeting}
           onToggle={toggleDay}
-          onClose={() => setPlanning(false)}
+          onClose={closePlan}
         />
       )}
     </div>

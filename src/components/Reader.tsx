@@ -6,6 +6,7 @@ import { ReflowPage } from './ReflowPage'
 import { extractPageContent, type PageContent } from '../pdf/reflow'
 import { NoteBox } from './NoteBox'
 import { usePinchZoom } from '../input/usePinchZoom'
+import { useBackClose } from '../input/useBackClose'
 import type { Anchor, Note } from '../notes/anchor'
 import { noteId } from '../storage/db'
 import { chapterStarts, ending, type Ending } from '../plan/stops'
@@ -111,6 +112,8 @@ export function Reader({
     },
     [notes]
   )
+
+  useBackClose(editing !== null, close)
 
   // The button hangs over a selection on the page, so it goes as soon as the page moves under it.
   useEffect(() => {

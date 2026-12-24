@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Book Reader</string>
+    <string name="launch_url">https://lucas-pinheiro-ssg.github.io/</string>
+    <string name="launch_host">lucas-pinheiro-ssg.github.io</string>
+    <!-- the other half of the pairing in public/.well-known/assetlinks.json; without both, Chrome
+         shows its url bar over the app -->
+    <string name="asset_statements" translatable="false">
+        [{
+          \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {
+            \"namespace\": \"web\",
+            \"site\": \"https://lucas-pinheiro-ssg.github.io\"
+          }
+        }]
+    </string>
+</resources>

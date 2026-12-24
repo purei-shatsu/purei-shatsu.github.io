@@ -13,7 +13,7 @@ Nothing works before that client id exists: the **Drive** button goes straight t
 
 ## Publishing for the phone
 
-Google rejects `http://192.168.x.x` as a sign-in origin, so the phone cannot sign in against the dev server on the PC; it loads the published build instead, which is also what lets it work with the PC off. Create the GitHub repo named `BookReader` (any other name means changing `--base` in the `build:pages` script), set **Settings → Pages → Source** to **GitHub Actions**, and push: the workflow builds and publishes `https://<your-github-user>.github.io/BookReader/`. Open that on the phone and add it to the home screen.
+Google rejects `http://192.168.x.x` as a sign-in origin, so the phone cannot sign in against the dev server on the PC; it loads the published build instead, which is also what lets it work with the PC off. Create the GitHub repo named `<your-github-user>.github.io` exactly, set **Settings → Pages → Source** to **GitHub Actions**, and push: the workflow builds and publishes `https://<your-github-user>.github.io/`. The repo has to be the user site rather than a project page because the Android app's verification file is only read from the root of the origin, which a project page at `/BookReader/` cannot serve; `build:pages` publishes at `/` to match.
 
 ## Testing it by hand
 
