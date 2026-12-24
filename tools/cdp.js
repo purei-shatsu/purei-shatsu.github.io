@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+export const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
