@@ -1,4 +1,4 @@
-import { accessToken } from './auth'
+import { accessToken, drop } from './auth'
 
 const API = 'https://www.googleapis.com/drive/v3/files'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
@@ -7,9 +7,19 @@ const NAME = 'Book Reader'
 
 export type DriveFile = { id: string; name: string; modifiedTime: string; appProperties?: Record<string, string> }
 
-async function call(url: string, init: RequestInit = {}) {
+async function send(url: string, init: RequestInit) {
   const token = await accessToken()
-  const response = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
+  return fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
+}
+
+// A kept token can be dead well before it expires - revoking the app's access in the Google
+// account leaves one behind - and throwing it away is what sends the retry back for a live one.
+async function call(url: string, init: RequestInit = {}) {
+  let response = await send(url, init)
+  if (response.status === 401) {
+    drop()
+    response = await send(url, init)
+  }
   if (!response.ok) throw new Error(`Drive ${response.status}: ${(await response.text()).slice(0, 200)}`)
   return response
 }

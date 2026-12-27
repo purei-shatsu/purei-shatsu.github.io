@@ -3,6 +3,7 @@
 const SCRIPT = 'https://accounts.google.com/gsi/client'
 const SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const CONNECTED_KEY = 'book-reader-drive'
+const TOKEN_KEY = 'book-reader-drive-token'
 
 type TokenResponse = { access_token?: string; expires_in?: number; error?: string }
 type TokenClient = { requestAccessToken: (options: { prompt: string }) => void }
@@ -28,7 +29,6 @@ const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
 
 let loading: Promise<void> | null = null
 let client: TokenClient | null = null
-let token: { value: string; until: number } | null = null
 let waiting: { resolve: (value: string) => void; reject: (error: Error) => void } | null = null
 
 export function connected() {
@@ -37,7 +37,18 @@ export function connected() {
 
 export function forget() {
   localStorage.removeItem(CONNECTED_KEY)
-  token = null
+  localStorage.removeItem(TOKEN_KEY)
+}
+
+// The token outlives the page it was asked for, and the reader is a window the user closes and
+// reopens all day: kept in memory it costs a Google window on every launch.
+function held(): { value: string; until: number } | null {
+  const raw = localStorage.getItem(TOKEN_KEY)
+  return raw ? JSON.parse(raw) : null
+}
+
+export function drop() {
+  localStorage.removeItem(TOKEN_KEY)
 }
 
 function script() {
@@ -66,7 +77,8 @@ async function ready() {
       waiting = null
       if (!pending) return
       if (response.access_token) {
-        token = { value: response.access_token, until: Date.now() + (response.expires_in ?? 3600) * 1000 }
+        const until = Date.now() + (response.expires_in ?? 3600) * 1000
+        localStorage.setItem(TOKEN_KEY, JSON.stringify({ value: response.access_token, until }))
         localStorage.setItem(CONNECTED_KEY, 'yes')
         pending.resolve(response.access_token)
       } else {
@@ -85,7 +97,8 @@ async function ready() {
 // `prompt: ''` is what keeps the renewal quiet: Google only shows the account chooser when it
 // has no session to lean on, which after the first consent means a fresh install.
 export async function accessToken(prompt = ''): Promise<string> {
-  if (token && token.until - 60_000 > Date.now()) return token.value
+  const current = held()
+  if (current && current.until - 60_000 > Date.now()) return current.value
   const tokenClient = await ready()
   if (waiting) throw new Error('A sign-in is already in flight')
   return new Promise<string>((resolve, reject) => {
