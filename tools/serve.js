@@ -25,7 +25,13 @@ export async function serve(port, mode) {
   const bin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js')
   const args = mode ? [bin, '--mode', mode] : [bin]
   const vite = spawn(process.execPath, args, { cwd: root, stdio: 'ignore', windowsHide: true })
-  for (let i = 0; i < 300; i++) {
+  // Its own output goes nowhere, so a server that dies on startup would otherwise leave the
+  // launcher's log saying only that one was being started.
+  vite.on('exit', (code) => console.log('The dev server exited with ' + code + '.'))
+
+  // A cold start here takes the best part of a minute, and giving up early reads as a launch
+  // that failed for no stated reason.
+  for (let i = 0; i < 900; i++) {
     await sleep(100)
     if (await listening(port)) return vite
   }
