@@ -1,5 +1,5 @@
-// The dev server, started only if it is not already up - both launchers open a window on
-// the same port, and the one started second must not try to bind it again.
+// The dev server, started only if it is not already up - the launcher and the simulator open
+// a window on the same port, and the one started second must not try to bind it again.
 
 import { spawn } from 'node:child_process'
 import net from 'node:net'
@@ -17,10 +17,14 @@ export function listening(port) {
   })
 }
 
-export async function serve(port) {
+export async function serve(port, mode) {
   if (await listening(port)) return null
   console.log('Starting the dev server...')
-  const vite = spawn('npm', ['run', 'dev'], { cwd: root, stdio: 'ignore', shell: true })
+  // Vite's own entry rather than "npm run dev": through a shell it is cmd wrapping npm wrapping
+  // node, and killing that chain only ever reaches the outermost cmd.
+  const bin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js')
+  const args = mode ? [bin, '--mode', mode] : [bin]
+  const vite = spawn(process.execPath, args, { cwd: root, stdio: 'ignore', windowsHide: true })
   for (let i = 0; i < 300; i++) {
     await sleep(100)
     if (await listening(port)) return vite

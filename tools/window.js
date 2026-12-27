@@ -1,24 +1,23 @@
-// The reader as its own window: Chrome in app mode, on its own profile, so it never lands
-// as a tab in the browser the user already has open and keeps no address bar of its own.
+// The reader in the Chrome the user already has open: the Drive sign-in wants the Google
+// session and the saved address that only a real profile carries.
+//
+// That Chrome is already running, so the process spawned here hands the URL over and exits
+// at once - it says nothing about the window. The page's own heartbeat to the dev server is
+// what reports the book being closed (the reader mode in vite.config.ts), so this waits on
+// the server rather than on a child of its own.
 
-import path from 'node:path'
-import { launch } from './cdp.js'
+import { spawn } from 'node:child_process'
+import { CHROME } from './cdp.js'
 import { serve } from './serve.js'
 
 async function main() {
   const port = Number(process.env.PORT ?? 5173)
-  const profile = path.join(process.env.LOCALAPPDATA, 'BookReader', 'chrome-app')
 
-  const vite = await serve(port)
-  const { chrome } = await launch(profile, ['--app=http://localhost:' + port + '/'])
+  const vite = await serve(port, 'reader')
+  spawn(CHROME, ['--app=http://localhost:' + port + '/'], { stdio: 'ignore', detached: true }).unref()
 
-  console.log('')
-  console.log('Close the window to stop.')
-
-  chrome.on('exit', () => {
-    if (vite) vite.kill()
-    process.exit(0)
-  })
+  if (!vite) return
+  vite.on('exit', () => process.exit(0))
 }
 
 main().catch((err) => {
