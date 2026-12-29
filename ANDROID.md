@@ -2,7 +2,7 @@
 
 The apk is a Trusted Web Activity: a few hundred kilobytes of manifest that tells Chrome to open the published site with no url bar, using the same Chrome engine, the same cookies and the same IndexedDB as the tab would. Nothing of the reader is bundled inside it, so a `git push` that updates the site updates the app, and the apk only has to be rebuilt when something under `app/` changes.
 
-## What the card chose
+## What it does
 
 Sticky immersive: the status and nav bars go while reading, a swipe brings them back over the page and they leave again on their own. Orientation is unlocked, so the reflowed text re-lays out when the phone is turned. The back button walks the page's own history, and each panel pushes an entry (`src/input/useBackClose.ts`), so back closes the plan, the notes list or the note being written, and leaves the app only from the bare reader. The screen is held awake while a book is open and no panel is over it (`src/input/useWakeLock.ts`).
 

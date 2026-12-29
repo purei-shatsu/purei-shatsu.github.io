@@ -23,7 +23,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # The win32 rolldown binary is a plain devDependency because npm skips it as optional on
+      # this project's Node, and the linux runner refuses the whole tree over it.
+      - run: npm pkg delete devDependencies.@rolldown/binding-win32-x64-msvc
+      - run: npm install --no-audit --no-fund
       - run: npm run build:pages
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
