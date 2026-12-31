@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { connect, connected } from './auth'
+import { connect, connected, warm } from './auth'
 import { sync, type Stage } from './sync'
 
 const EVERY = 60_000
@@ -36,6 +36,7 @@ export function useSync(onRemote: () => void) {
   }, [run])
 
   useEffect(() => {
+    warm()
     run()
     const wake = () => {
       if (document.visibilityState === 'visible') run()

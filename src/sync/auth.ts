@@ -65,6 +65,13 @@ function script() {
   return loading
 }
 
+// Chrome only opens the sign-in popup while the click is still live, and loading Google's
+// script first spends that: the first press lost the popup every time, the second had the
+// script already and worked. Fetching it on mount leaves the click nothing to wait on.
+export function warm() {
+  ready().catch(() => {})
+}
+
 async function ready() {
   if (client) return client
   if (!clientId) throw new Error('no VITE_GOOGLE_CLIENT_ID in this build, see SYNC.md')

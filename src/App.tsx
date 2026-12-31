@@ -285,7 +285,7 @@ export function App() {
           onDeleteNote={deleteNote}
         />
       ) : (
-        <Opener onFile={openFile} opening={opening} error={error} linked={linked} stage={stage} />
+        <Opener onFile={openFile} opening={opening} error={error} linked={linked} stage={stage} failed={failed} />
       )}
       {/* The reader stays mounted under the plan, so coming back lands on the same line of the page. */}
       {book && listing && (

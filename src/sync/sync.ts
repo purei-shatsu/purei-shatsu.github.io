@@ -8,7 +8,7 @@ const PUSHED = 'book-reader-pushed'
 export type Stage =
   | { kind: 'checking' }
   | { kind: 'downloading'; name: string; got: number; total: number | null }
-  | { kind: 'done' }
+  | { kind: 'done'; logs: number; book: string | null; file: boolean }
 
 function logName(device: string) {
   return `log-${device}.ndjson`
@@ -44,7 +44,12 @@ export async function sync(report?: (stage: Stage) => void): Promise<boolean> {
 
   const state = fold(incoming.length ? [...events, ...incoming] : events)
   const got = await carry(parent, files, state, report)
-  report?.({ kind: 'done' })
+  report?.({
+    kind: 'done',
+    logs: files.filter((file) => file.name.startsWith('log-') && file.name !== mine).length,
+    book: state.book?.name ?? null,
+    file: files.some((file) => file.appProperties?.bookId === state.book?.id),
+  })
   return incoming.length > 0 || got
 }
 
