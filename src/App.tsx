@@ -92,7 +92,7 @@ export function App() {
     setNotes(Object.values(noted.current[id] ?? {}))
   }, [show, take])
 
-  const { linked, failed, nudge, retry, link } = useSync(absorb)
+  const { linked, failed, stage, nudge, retry, link } = useSync(absorb)
 
   const closePlan = useCallback(() => setPlanning(false), [])
   const closeList = useCallback(() => setListing(false), [])
@@ -285,7 +285,7 @@ export function App() {
           onDeleteNote={deleteNote}
         />
       ) : (
-        <Opener onFile={openFile} opening={opening} error={error} />
+        <Opener onFile={openFile} opening={opening} error={error} linked={linked} stage={stage} />
       )}
       {/* The reader stays mounted under the plan, so coming back lands on the same line of the page. */}
       {book && listing && (

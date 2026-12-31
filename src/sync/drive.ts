@@ -65,6 +65,28 @@ export async function text(id: string) {
   return (await call(`${API}/${id}?alt=media`)).text()
 }
 
-export async function bytes(id: string) {
-  return (await call(`${API}/${id}?alt=media`)).arrayBuffer()
+export async function bytes(id: string, onProgress?: (got: number, total: number | null) => void) {
+  const response = await call(`${API}/${id}?alt=media`)
+  if (!onProgress || !response.body) return response.arrayBuffer()
+
+  const length = response.headers.get('Content-Length')
+  const total = length ? Number(length) : null
+  const reader = response.body.getReader()
+  const chunks: BlobPart[] = []
+  let got = 0
+  let told = 0
+  onProgress(0, total)
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value as BlobPart)
+    got += value.length
+    // A book arrives in chunks far smaller than a repaint is worth.
+    if (got - told >= 256 * 1024) {
+      told = got
+      onProgress(got, total)
+    }
+  }
+  onProgress(got, total)
+  return new Blob(chunks).arrayBuffer()
 }

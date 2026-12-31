@@ -202,6 +202,28 @@ body {
   cursor: pointer;
 }
 
+.opener-status {
+  max-width: min(100%, 280px);
+  margin: 0;
+  color: #55555f;
+  text-align: center;
+}
+
+.opener-bar {
+  width: min(100%, 280px);
+  height: 4px;
+  border-radius: 2px;
+  background: #cacad2;
+  overflow: hidden;
+}
+
+.opener-bar span {
+  display: block;
+  height: 100%;
+  background: #1b1b1f;
+  transition: width 0.2s linear;
+}
+
 .opener-error {
   margin: 0;
   color: #a4232b;

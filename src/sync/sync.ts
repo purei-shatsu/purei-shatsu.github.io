@@ -5,13 +5,19 @@ import * as drive from './drive'
 const SEEN = 'book-reader-seen'
 const PUSHED = 'book-reader-pushed'
 
+export type Stage =
+  | { kind: 'checking' }
+  | { kind: 'downloading'; name: string; got: number; total: number | null }
+  | { kind: 'done' }
+
 function logName(device: string) {
   return `log-${device}.ndjson`
 }
 
 // Drive replaces whole files, so a log the two devices shared would lose whichever uploaded
 // first. Each device owns one file and only ever writes that one.
-export async function sync(): Promise<boolean> {
+export async function sync(report?: (stage: Stage) => void): Promise<boolean> {
+  report?.({ kind: 'checking' })
   const device = deviceId()
   const mine = logName(device)
   const parent = await drive.folder()
@@ -37,13 +43,14 @@ export async function sync(): Promise<boolean> {
   localStorage.setItem(SEEN, JSON.stringify(seen))
 
   const state = fold(incoming.length ? [...events, ...incoming] : events)
-  const got = await carry(parent, files, state)
+  const got = await carry(parent, files, state, report)
+  report?.({ kind: 'done' })
   return incoming.length > 0 || got
 }
 
 // The PDF rides along with the log: the device that opened it uploads the bytes once, the other
 // one finds them under the same book id and caches them.
-async function carry(parent: string, files: drive.DriveFile[], state: State) {
+async function carry(parent: string, files: drive.DriveFile[], state: State, report?: (stage: Stage) => void) {
   if (!state.book) return false
   const held = await getBook(state.book.id)
   const remote = files.find((file) => file.appProperties?.bookId === state.book!.id)
@@ -52,7 +59,9 @@ async function carry(parent: string, files: drive.DriveFile[], state: State) {
     return false
   }
   if (!held && remote) {
-    await putBook({ id: state.book.id, name: state.book.name, bytes: await drive.bytes(remote.id) })
+    const name = state.book.name
+    const bytes = await drive.bytes(remote.id, (got, total) => report?.({ kind: 'downloading', name, got, total }))
+    await putBook({ id: state.book.id, name, bytes })
     await keepOnly(state.book.id)
     return true
   }
