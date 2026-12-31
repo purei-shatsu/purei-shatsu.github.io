@@ -7,7 +7,8 @@
     "build:pages": "tsc --noEmit && vite build --base=/",
     "preview": "vite preview --host",
     "sim": "node tools/simulator.js",
-    "check": "node tools/dump.js"
+    "check": "node tools/dump.js",
+    "dict": "node tools/build-dict.mjs"
   },
   "keywords": [],
   "author": "",

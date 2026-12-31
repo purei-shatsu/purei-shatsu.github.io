@@ -6,3 +6,4 @@ app/app/build/
 app/.gradle/
 app/local.properties
 book-reader.apk
+tools/dict-cache/

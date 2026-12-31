@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
 import { findRange, makeAnchor, type Anchor, type Note, type Span } from '../notes/anchor'
+import { wordAround, type Word } from '../dict/word'
 import { useDevicePixelRatio } from '../input/useDevicePixelRatio'
 
 type Props = {
@@ -11,16 +12,21 @@ type Props = {
   notes?: Note[]
   onSelect?: (anchor: Anchor, at: { x: number; y: number }) => void
   onOpenNote?: (id: string, at: { x: number; y: number }) => void
+  onWord?: (hit: { word: string; x: number; y: number } | null) => void
 }
+
+// How long the pointer has to rest on a word before it is looked up.
+const DWELL = 2000
 
 type Mark = { id: string; left: number; top: number; width: number; height: number }
 type Spans = { text: string; divs: HTMLElement[]; starts: number[] }
 
-export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, onOpenNote }: Props) {
+export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, onOpenNote, onWord }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const spans = useRef<Spans | null>(null)
+  const resting = useRef<{ start: number; timer: number } | null>(null)
   const [laid, setLaid] = useState(0)
   const ratio = useDevicePixelRatio()
   const [marks, setMarks] = useState<Mark[]>([])
@@ -113,6 +119,32 @@ export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, on
     })
   }, [onSelect, pageNumber])
 
+  const forget = useCallback(() => {
+    if (!resting.current) return
+    clearTimeout(resting.current.timer)
+    resting.current = null
+    onWord!(null)
+  }, [onWord])
+
+  useEffect(() => forget, [forget])
+
+  const rest = useCallback(
+    (event: React.PointerEvent) => {
+      const found = spans.current
+      if (event.pointerType !== 'mouse' || !found) return
+      const hit = !getSelection()?.isCollapsed ? null : wordUnder(found, event.clientX, event.clientY)
+      if (hit && hit.start === resting.current?.start) return
+      forget()
+      if (!hit) return
+      const { clientX: x, clientY: y } = event
+      resting.current = {
+        start: hit.start,
+        timer: setTimeout(() => onWord!({ word: hit.word, x, y }), DWELL),
+      }
+    },
+    [forget, onWord]
+  )
+
   const open = useCallback(
     (event: React.MouseEvent) => {
       if (!onOpenNote || !getSelection()?.isCollapsed) return
@@ -128,7 +160,15 @@ export function Page({ doc, pageNumber, width, onReady, notes = [], onSelect, on
   )
 
   return (
-    <div className="page-frame" ref={frame} onPointerUp={onSelect && report} onClick={open}>
+    <div
+      className="page-frame"
+      ref={frame}
+      onPointerUp={onSelect && report}
+      onClick={open}
+      onPointerMove={onWord && rest}
+      onPointerDown={onWord && forget}
+      onPointerLeave={onWord && forget}
+    >
       <canvas ref={canvas} className="page-canvas" />
       {marks.map((mark, index) => (
         <div
@@ -153,6 +193,21 @@ function collect(text: TextLayer): Spans {
     joined += str
   }
   return { text: joined, divs: text.textDivs, starts }
+}
+
+function wordUnder(found: Spans, x: number, y: number): Word | null {
+  const caret = document.caretPositionFromPoint(x, y)
+  if (!caret) return null
+  const offset = offsetIn(found, caret.offsetNode, caret.offset)
+  if (offset === null) return null
+  const hit = wordAround(found.text, offset)
+  if (!hit) return null
+  // The caret nearest the pointer is still a caret when the pointer is past the end of a line, so
+  // without this the margin beside every line defines the word it ends on.
+  const over = rectsOf(found, hit).some(
+    (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+  )
+  return over ? hit : null
 }
 
 function rectsOf(found: Spans, span: Span) {
