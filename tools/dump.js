@@ -17,7 +17,7 @@ async function main() {
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
 
   let text = ''
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 300; i++) {
     const { result } = await browser.send(
       'Runtime.evaluate',
       { expression: "document.getElementById('out')?.textContent ?? ''", returnByValue: true },

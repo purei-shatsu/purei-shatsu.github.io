@@ -27,6 +27,8 @@ jobs:
       # this project's Node, and the linux runner refuses the whole tree over it.
       - run: npm pkg delete devDependencies.@rolldown/binding-win32-x64-msvc
       - run: npm install --no-audit --no-fund
+      # Only the PC reader hovers words, so its dictionary would be 73 MB uploaded per deploy.
+      - run: rm -rf public/dict public/lemma
       - run: npm run build:pages
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}

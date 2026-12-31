@@ -5,6 +5,8 @@ import { PageMenu } from './PageMenu'
 import { ReflowPage } from './ReflowPage'
 import { extractPageContent, type PageContent } from '../pdf/reflow'
 import { NoteBox } from './NoteBox'
+import { WordTip } from './WordTip'
+import { define, type Definition } from '../dict/lookup'
 import { usePinchZoom } from '../input/usePinchZoom'
 import { useBackClose } from '../input/useBackClose'
 import type { Anchor, Note } from '../notes/anchor'
@@ -58,6 +60,8 @@ export function Reader({
   const [aspect, setAspect] = useState(1.414)
   const [first, setFirst] = useState<PageContent | null>(null)
   const [menu, setMenu] = useState<{ page: number; x: number; y: number } | null>(null)
+  const [tip, setTip] = useState<{ definition: Definition; at: Spot } | null>(null)
+  const wanted = useRef<string | null>(null)
   const [offer, setOffer] = useState<{ note: Note; x: number; y: number } | null>(null)
   const [editing, setEditing] = useState<{ note: Note; saved: boolean; at: Spot | null } | null>(null)
   const [rendered, setRendered] = useState<Set<number>>(new Set())
@@ -112,6 +116,25 @@ export function Reader({
     },
     [notes]
   )
+
+  // Looking a word up has to wait for its chunk of the dictionary, by which time the pointer may
+  // have moved on, and the hover that moved it already asked for nothing.
+  const look = useCallback((hit: { word: string; x: number; y: number } | null) => {
+    wanted.current = hit && hit.word
+    if (!hit) return setTip(null)
+    define(hit.word).then((definition) => {
+      if (definition && wanted.current === hit.word) setTip({ definition, at: { x: hit.x, y: hit.y } })
+    })
+  }, [])
+
+  // The tooltip is placed against the window, so the words it was opened on slide out from under it.
+  useEffect(() => {
+    if (!tip) return
+    const drop = () => setTip(null)
+    const root = scroller.current!
+    root.addEventListener('scroll', drop, { passive: true })
+    return () => root.removeEventListener('scroll', drop)
+  }, [tip])
 
   useBackClose(editing !== null, close)
 
@@ -348,6 +371,7 @@ export function Reader({
                       notes={onPage.get(pageNumber) ?? EMPTY_NOTES}
                       onSelect={select}
                       onOpenNote={openNote}
+                      onWord={look}
                     />
                   ))}
               </div>
@@ -355,6 +379,7 @@ export function Reader({
           })}
         </div>
       </div>
+      {tip && <WordTip definition={tip.definition} at={tip.at} />}
       {offer && (
         <button
           className="note-button"

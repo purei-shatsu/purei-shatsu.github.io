@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Note } from '../notes/anchor'
+import { fit } from './fit'
 
 type Props = {
   note: Note
@@ -29,10 +30,7 @@ export function NoteBox({ note, saved, at, onSave, onDelete, onClose }: Props) {
   useLayoutEffect(() => {
     if (!at) return
     const el = box.current!
-    setPlace({
-      left: Math.max(8, Math.min(at.x - el.offsetWidth / 2, innerWidth - el.offsetWidth - 8)),
-      top: Math.max(8, Math.min(at.y + 16, innerHeight - el.offsetHeight - 8)),
-    })
+    setPlace(fit(el, at.x - el.offsetWidth / 2, at.y + 16))
   }, [at, note.text])
 
   // The address bar and the keyboard both sit below the layout viewport the sheet is fixed to,
